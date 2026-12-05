@@ -93,11 +93,12 @@ def _request_body(
                 "json_schema": {"name": "fund_selection", "strict": True, "schema": schema},
             },
         }
+    # Ollama Cloud does not support structured outputs (`format`), so the
+    # prompt asks for JSON and parse_json_content + validate_answer check it.
     return {
         "model": model,
         "messages": messages,
         "stream": False,
-        "format": schema,
         "options": {"temperature": config.temperature},
     }
 
@@ -122,7 +123,11 @@ _FENCE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL)
 
 
 def parse_json_content(content: str) -> dict[str, Any]:
-    """Parse the model's JSON answer, tolerating a surrounding code fence."""
+    """Parse the model's JSON answer.
+
+    Providers without schema enforcement may wrap the object in a code fence
+    or a sentence, so fall back to the outermost {...} span.
+    """
     text = content.strip()
     fenced = _FENCE.match(text)
     if fenced:
@@ -130,9 +135,15 @@ def parse_json_content(content: str) -> dict[str, Any]:
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError:
-        raise LLMError(
-            LLMError.INVALID_RESPONSE, "The LLM reply was not valid JSON."
-        ) from None
+        start, end = text.find("{"), text.rfind("}")
+        try:
+            if start == -1 or end <= start:
+                raise json.JSONDecodeError("no object", text, 0)
+            parsed = json.loads(text[start : end + 1])
+        except json.JSONDecodeError:
+            raise LLMError(
+                LLMError.INVALID_RESPONSE, "The LLM reply was not valid JSON."
+            ) from None
     if not isinstance(parsed, dict):
         raise LLMError(LLMError.INVALID_RESPONSE, "The LLM reply was not a JSON object.")
     return parsed

@@ -324,7 +324,10 @@ to another provider or to the quant picks.</p>
     </div>
     <a class="headerlink" href="#parse_json_content"></a>
 
-            <div class="docstring"><p>Parse the model's JSON answer, tolerating a surrounding code fence.</p>
+            <div class="docstring"><p>Parse the model's JSON answer.</p>
+
+<p>Providers without schema enforcement may wrap the object in a code fence
+or a sentence, so fall back to the outermost {...} span.</p>
 </div>
 
 

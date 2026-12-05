@@ -78,7 +78,7 @@ def test_openrouter_request_uses_strict_json_schema_and_reads_choices():
     assert raw == '{"picks": []}'
 
 
-def test_ollama_request_uses_format_schema_without_streaming():
+def test_ollama_request_omits_structured_outputs_and_streaming():
     sent, fake = _capture([{"message": {"content": '{"picks": []}'}}])
     with patch.object(client.urllib.request, "urlopen", fake):
         answer, _ = chat_json(LLMConfig(provider="ollama"), "key", MESSAGES, SCHEMA)
@@ -88,7 +88,8 @@ def test_ollama_request_uses_format_schema_without_streaming():
     assert request.full_url == "https://ollama.com/api/chat"
     assert body["model"] == "gpt-oss:120b"
     assert body["stream"] is False
-    assert body["format"] == SCHEMA
+    # Ollama Cloud rejects structured outputs; the prompt asks for JSON instead.
+    assert "format" not in body
     assert answer == {"picks": []}
 
 
@@ -151,6 +152,17 @@ def test_oversized_reply_is_rejected(monkeypatch):
 
 def test_parse_json_content_accepts_code_fence():
     assert parse_json_content('```json\n{"picks": []}\n```') == {"picks": []}
+
+
+def test_parse_json_content_accepts_prose_around_the_object():
+    reply = 'Here is the portfolio:\n{"picks": [{"fon_kodu": "A"}]}\nDone.'
+    assert parse_json_content(reply) == {"picks": [{"fon_kodu": "A"}]}
+
+
+@pytest.mark.parametrize("reply", ["no braces here", "} backwards {"])
+def test_parse_json_content_rejects_replies_without_an_object(reply):
+    with pytest.raises(LLMError, match="not valid JSON"):
+        parse_json_content(reply)
 
 
 def test_parse_json_content_rejects_invalid_json():
