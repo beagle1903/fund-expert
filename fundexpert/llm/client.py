@@ -38,7 +38,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
         label="OpenRouter",
         endpoint="https://openrouter.ai/api/v1/chat/completions",
         api_key_env="OPENROUTER_API_KEY",
-        default_model="openai/gpt-oss-120b",
+        default_model="nvidia/nemotron-3.5-super-vl:free",
     ),
     "ollama": ProviderSpec(
         label="Ollama Cloud",

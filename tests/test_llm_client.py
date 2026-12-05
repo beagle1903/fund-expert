@@ -177,7 +177,7 @@ def test_only_https_endpoints_are_called():
 
 def test_resolve_model_prefers_override():
     assert resolve_model(LLMConfig(provider="ollama", model="m:1")) == "m:1"
-    assert resolve_model(LLMConfig()) == "openai/gpt-oss-120b"
+    assert resolve_model(LLMConfig()) == "nvidia/nemotron-3.5-super-vl:free"
 
 
 def test_unknown_provider_is_rejected():

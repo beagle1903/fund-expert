@@ -34,7 +34,7 @@ export const SELECTION_MODE_OPTIONS = [
 ];
 
 export const LLM_PROVIDER_OPTIONS = [
-  { value: 'openrouter', label: 'OpenRouter', keyEnv: 'OPENROUTER_API_KEY', defaultModel: 'openai/gpt-oss-120b' },
+  { value: 'openrouter', label: 'OpenRouter', keyEnv: 'OPENROUTER_API_KEY', defaultModel: 'nvidia/nemotron-3.5-super-vl:free' },
   { value: 'ollama', label: 'Ollama Cloud', keyEnv: 'OLLAMA_API_KEY', defaultModel: 'gpt-oss:120b' },
 ];
 
