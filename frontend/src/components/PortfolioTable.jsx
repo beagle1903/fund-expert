@@ -18,7 +18,31 @@ function formatSignal(value, signed) {
   return value === 0 ? magnitude : `−${magnitude}`;
 }
 
-export default function PortfolioTable({ header, hitsForRender, weighted }) {
+function SelectionNote({ selection }) {
+  if (selection?.mode !== 'llm') {
+    return null;
+  }
+  const replaced = selection.replaced ?? [];
+  return (
+    <div className="portfolio-selection">
+      <p>
+        Picked and weighted by <strong>{selection.model}</strong> ({selection.provider})
+        from a {selection.shortlist_size}-fund quant shortlist
+        {selection.attempts > 1 ? ` after ${selection.attempts} attempts` : ''}.
+      </p>
+      {replaced.length > 0 ? (
+        <p>
+          Quant picks it left out:{' '}
+          {replaced.map((fund) => fund.fon_kodu).join(', ')}.
+        </p>
+      ) : (
+        <p>It kept the same funds as the quant picks.</p>
+      )}
+    </div>
+  );
+}
+
+export default function PortfolioTable({ header, hitsForRender, selection, weighted }) {
   const [openCode, setOpenCode] = useState(null);
 
   return (
@@ -27,6 +51,7 @@ export default function PortfolioTable({ header, hitsForRender, weighted }) {
       {header.founder && (
         <p className="portfolio-filter">Founder: {header.founder}</p>
       )}
+      <SelectionNote selection={selection} />
       {header.warning && (
         <div className="portfolio-warning">
           <AlertTriangle size={16} />
@@ -61,6 +86,7 @@ export default function PortfolioTable({ header, hitsForRender, weighted }) {
                           📰
                         </span>
                       )}
+                      {fund.reason && <p className="fund-reason">{fund.reason}</p>}
                     </td>
                     <td>
                       <span className="badge strategy">{fund.strategy}</span>

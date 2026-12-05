@@ -90,6 +90,15 @@
                         <li>
                                 <a class="variable" href="#GenerateRequest.refresh_data">refresh_data</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#GenerateRequest.selection_mode">selection_mode</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GenerateRequest.llm_provider">llm_provider</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GenerateRequest.llm_model">llm_model</a>
+                        </li>
                 </ul>
 
             </li>
@@ -143,6 +152,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#PortfolioFund.breakdown">breakdown</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PortfolioFund.reason">reason</a>
                         </li>
                 </ul>
 
@@ -360,6 +372,15 @@
                         <li>
                                 <a class="variable" href="#PortfolioHeader.excluded_horizon">excluded_horizon</a>
                         </li>
+                        <li>
+                                <a class="variable" href="#PortfolioHeader.selection_mode">selection_mode</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PortfolioHeader.llm_provider">llm_provider</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PortfolioHeader.llm_model">llm_model</a>
+                        </li>
                 </ul>
 
             </li>
@@ -424,6 +445,45 @@
 
             </li>
             <li>
+                    <a class="class" href="#FundRef">FundRef</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#FundRef.fon_kodu">fon_kodu</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#FundRef.fon_adi">fon_adi</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="class" href="#SelectionMetaResponse">SelectionMetaResponse</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.mode">mode</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.provider">provider</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.model">model</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.attempts">attempts</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.shortlist_size">shortlist_size</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.replaced">replaced</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#SelectionMetaResponse.added">added</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
                     <a class="class" href="#GenerateResponse">GenerateResponse</a>
                             <ul class="memberlist">
                         <li>
@@ -437,6 +497,9 @@
                         </li>
                         <li>
                                 <a class="variable" href="#GenerateResponse.news_meta">news_meta</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#GenerateResponse.selection">selection</a>
                         </li>
                         <li>
                                 <a class="variable" href="#GenerateResponse.data_snapshot">data_snapshot</a>
@@ -745,6 +808,42 @@
 
 
                             </div>
+                            <div id="GenerateRequest.selection_mode" class="classattr">
+                                <div class="attr variable">
+            <span class="name">selection_mode</span><span class="annotation">: Literal[&#39;quant&#39;, &#39;llm&#39;]</span>        =
+<span class="default_value">&#39;quant&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#GenerateRequest.selection_mode"></a>
+
+
+
+                            </div>
+                            <div id="GenerateRequest.llm_provider" class="classattr">
+                                <div class="attr variable">
+            <span class="name">llm_provider</span><span class="annotation">: Literal[&#39;openrouter&#39;, &#39;ollama&#39;]</span>        =
+<span class="default_value">&#39;openrouter&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#GenerateRequest.llm_provider"></a>
+
+
+
+                            </div>
+                            <div id="GenerateRequest.llm_model" class="classattr">
+                                <div class="attr variable">
+            <span class="name">llm_model</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#GenerateRequest.llm_model"></a>
+
+
+
+                            </div>
                 </section>
                 <section id="ScoreBreakdown">
                     <div class="attr class">
@@ -1003,6 +1102,18 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
     </div>
     <a class="headerlink" href="#PortfolioFund.breakdown"></a>
+
+
+
+                            </div>
+                            <div id="PortfolioFund.reason" class="classattr">
+                                <div class="attr variable">
+            <span class="name">reason</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioFund.reason"></a>
 
 
 
@@ -2132,6 +2243,42 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
 
                             </div>
+                            <div id="PortfolioHeader.selection_mode" class="classattr">
+                                <div class="attr variable">
+            <span class="name">selection_mode</span><span class="annotation">: Literal[&#39;quant&#39;, &#39;llm&#39;]</span>        =
+<span class="default_value">&#39;quant&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioHeader.selection_mode"></a>
+
+
+
+                            </div>
+                            <div id="PortfolioHeader.llm_provider" class="classattr">
+                                <div class="attr variable">
+            <span class="name">llm_provider</span><span class="annotation">: Optional[Literal[&#39;openrouter&#39;, &#39;ollama&#39;]]</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioHeader.llm_provider"></a>
+
+
+
+                            </div>
+                            <div id="PortfolioHeader.llm_model" class="classattr">
+                                <div class="attr variable">
+            <span class="name">llm_model</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioHeader.llm_model"></a>
+
+
+
+                            </div>
                 </section>
                 <section id="NewsHitResponse">
                     <div class="attr class">
@@ -2442,6 +2589,208 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
                             </div>
                 </section>
+                <section id="FundRef">
+                    <div class="attr class">
+
+    <span class="def">class</span>
+    <span class="name">FundRef</span><wbr>(<span class="base">pydantic.main.BaseModel</span>):
+
+
+    </div>
+    <a class="headerlink" href="#FundRef"></a>
+
+            <div class="docstring"><p>!!! abstract "Usage Documentation"
+    <a href="../concepts/models.md">Models</a></p>
+
+<p>A base class for creating Pydantic models.</p>
+
+<p>Attributes:
+    __class_vars__: The names of the class variables defined on the model.
+    __private_attributes__: Metadata about the private attributes of the model.
+    __signature__: The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</p>
+
+<pre><code>__pydantic_complete__: Whether model building is completed, or if there are still undefined fields.
+__pydantic_core_schema__: The core schema of the model.
+__pydantic_custom_init__: Whether the model has a custom `__init__` function.
+__pydantic_decorators__: Metadata containing the decorators defined on the model.
+    This replaces `Model.__validators__` and `Model.__root_validators__` from Pydantic V1.
+__pydantic_generic_metadata__: A dictionary containing metadata about generic Pydantic models.
+    The `origin` and `args` items map to the [`__origin__`][genericalias.__origin__]
+    and [`__args__`][genericalias.__args__] attributes of [generic aliases][types-genericalias],
+    and the `parameter` item maps to the `__parameter__` attribute of generic classes.
+__pydantic_parent_namespace__: Parent namespace of the model, used for automatic rebuilding of models.
+__pydantic_post_init__: The name of the post-init method for the model, if defined.
+__pydantic_root_model__: Whether the model is a [`RootModel`][pydantic.root_model.RootModel].
+__pydantic_serializer__: The `pydantic-core` `SchemaSerializer` used to dump instances of the model.
+__pydantic_validator__: The `pydantic-core` `SchemaValidator` used to validate instances of the model.
+
+__pydantic_fields__: A dictionary of field names and their corresponding [`FieldInfo`][pydantic.fields.FieldInfo] objects.
+__pydantic_computed_fields__: A dictionary of computed field names and their corresponding [`ComputedFieldInfo`][pydantic.fields.ComputedFieldInfo] objects.
+
+__pydantic_extra__: A dictionary containing extra values, if [`extra`][pydantic.config.ConfigDict.extra]
+    is set to `'allow'`.
+__pydantic_fields_set__: The names of fields explicitly set during instantiation.
+__pydantic_private__: Values of private attributes set on the model instance.
+</code></pre>
+</div>
+
+
+                            <div id="FundRef.fon_kodu" class="classattr">
+                                <div class="attr variable">
+            <span class="name">fon_kodu</span><span class="annotation">: str</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#FundRef.fon_kodu"></a>
+
+
+
+                            </div>
+                            <div id="FundRef.fon_adi" class="classattr">
+                                <div class="attr variable">
+            <span class="name">fon_adi</span><span class="annotation">: str</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#FundRef.fon_adi"></a>
+
+
+
+                            </div>
+                </section>
+                <section id="SelectionMetaResponse">
+                    <div class="attr class">
+
+    <span class="def">class</span>
+    <span class="name">SelectionMetaResponse</span><wbr>(<span class="base">pydantic.main.BaseModel</span>):
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse"></a>
+
+            <div class="docstring"><p>!!! abstract "Usage Documentation"
+    <a href="../concepts/models.md">Models</a></p>
+
+<p>A base class for creating Pydantic models.</p>
+
+<p>Attributes:
+    __class_vars__: The names of the class variables defined on the model.
+    __private_attributes__: Metadata about the private attributes of the model.
+    __signature__: The synthesized <code>__init__</code> [<code>Signature</code>][inspect.Signature] of the model.</p>
+
+<pre><code>__pydantic_complete__: Whether model building is completed, or if there are still undefined fields.
+__pydantic_core_schema__: The core schema of the model.
+__pydantic_custom_init__: Whether the model has a custom `__init__` function.
+__pydantic_decorators__: Metadata containing the decorators defined on the model.
+    This replaces `Model.__validators__` and `Model.__root_validators__` from Pydantic V1.
+__pydantic_generic_metadata__: A dictionary containing metadata about generic Pydantic models.
+    The `origin` and `args` items map to the [`__origin__`][genericalias.__origin__]
+    and [`__args__`][genericalias.__args__] attributes of [generic aliases][types-genericalias],
+    and the `parameter` item maps to the `__parameter__` attribute of generic classes.
+__pydantic_parent_namespace__: Parent namespace of the model, used for automatic rebuilding of models.
+__pydantic_post_init__: The name of the post-init method for the model, if defined.
+__pydantic_root_model__: Whether the model is a [`RootModel`][pydantic.root_model.RootModel].
+__pydantic_serializer__: The `pydantic-core` `SchemaSerializer` used to dump instances of the model.
+__pydantic_validator__: The `pydantic-core` `SchemaValidator` used to validate instances of the model.
+
+__pydantic_fields__: A dictionary of field names and their corresponding [`FieldInfo`][pydantic.fields.FieldInfo] objects.
+__pydantic_computed_fields__: A dictionary of computed field names and their corresponding [`ComputedFieldInfo`][pydantic.fields.ComputedFieldInfo] objects.
+
+__pydantic_extra__: A dictionary containing extra values, if [`extra`][pydantic.config.ConfigDict.extra]
+    is set to `'allow'`.
+__pydantic_fields_set__: The names of fields explicitly set during instantiation.
+__pydantic_private__: Values of private attributes set on the model instance.
+</code></pre>
+</div>
+
+
+                            <div id="SelectionMetaResponse.mode" class="classattr">
+                                <div class="attr variable">
+            <span class="name">mode</span><span class="annotation">: Literal[&#39;quant&#39;, &#39;llm&#39;]</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.mode"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.provider" class="classattr">
+                                <div class="attr variable">
+            <span class="name">provider</span><span class="annotation">: Optional[Literal[&#39;openrouter&#39;, &#39;ollama&#39;]]</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.provider"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.model" class="classattr">
+                                <div class="attr variable">
+            <span class="name">model</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.model"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.attempts" class="classattr">
+                                <div class="attr variable">
+            <span class="name">attempts</span><span class="annotation">: int</span>        =
+<span class="default_value">0</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.attempts"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.shortlist_size" class="classattr">
+                                <div class="attr variable">
+            <span class="name">shortlist_size</span><span class="annotation">: int</span>        =
+<span class="default_value">0</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.shortlist_size"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.replaced" class="classattr">
+                                <div class="attr variable">
+            <span class="name">replaced</span><span class="annotation">: list[<a href="#FundRef">FundRef</a>]</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.replaced"></a>
+
+
+
+                            </div>
+                            <div id="SelectionMetaResponse.added" class="classattr">
+                                <div class="attr variable">
+            <span class="name">added</span><span class="annotation">: list[<a href="#FundRef">FundRef</a>]</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMetaResponse.added"></a>
+
+
+
+                            </div>
+                </section>
                 <section id="GenerateResponse">
                     <div class="attr class">
 
@@ -2532,6 +2881,18 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
     </div>
     <a class="headerlink" href="#GenerateResponse.news_meta"></a>
+
+
+
+                            </div>
+                            <div id="GenerateResponse.selection" class="classattr">
+                                <div class="attr variable">
+            <span class="name">selection</span><span class="annotation">: <a href="#SelectionMetaResponse">SelectionMetaResponse</a></span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#GenerateResponse.selection"></a>
 
 
 

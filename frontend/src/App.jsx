@@ -109,6 +109,7 @@ export default function App() {
             <PortfolioTable
               header={data.header}
               hitsForRender={data.hits_for_render}
+              selection={data.selection}
               weighted={data.weighted}
             />
 

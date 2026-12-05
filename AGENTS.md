@@ -21,6 +21,10 @@ fundexpert
 .venv/Scripts/python.exe -m uvicorn fundexpert.api:app --reload
 cd frontend && npm run dev
 
+# Let an LLM pick and weight the funds (needs OPENROUTER_API_KEY or OLLAMA_API_KEY)
+.venv/Scripts/python.exe -m fundexpert.cli --llm openrouter
+.venv/Scripts/python.exe -m fundexpert.cli --llm ollama --llm-model gpt-oss:120b
+
 # Non-interactive (skip prompts, useful from Agent shell)
 .venv/Scripts/python.exe -c "
 from datetime import datetime
@@ -82,7 +86,8 @@ bundle.resolve_active_bundle (versioned current.json or validated legacy files)
     sector; default Balanced caps scale 2/3/4 for N=1–11/12–15/16–20, Strict stays
     at 2, Relaxed scales 3/4/5; "other" strategy and "diversified" sector are
     exempt; explicit numeric overrides win)
-  → select.weights.compute_weights (5% units, largest-remainder, 5% floor)
+  → (selection_mode "llm" only) llm.picker.llm_pick (shortlist = top 3×N plus the quant picks → OpenRouter or Ollama Cloud JSON answer: codes, 5% weights, reasons; code checks shortlist, count, caps and weights, retries once with the errors, then fails closed with LLMError)
+  → (selection_mode "quant", the default) select.weights.compute_weights (5% units, largest-remainder, 5% floor)
   → render.table.render_portfolio (footer lists G/H/Ü/M/−R/−N contributions; --news adds: header line summarising top-K/hits/picks-changed, 📰+(−0.20) markers on penalised picks, "portföyde kaldı" footer for surviving hits, "portföyden düşen" footer for funds the penalty pushed out)
   → history.store.save_run (CLI and successful POST /api/generate share ~/.fundexpert/runs; a write error is fail-soft and does not fail the run)
 ```
@@ -104,6 +109,7 @@ bundle.resolve_active_bundle (versioned current.json or validated legacy files)
 - **Validation**: Intermediate pipeline steps (Scored, Weighted) are validated against `pandera` schemas in `fundexpert/schemas.py` when `PipelineConfig.validate_schemas=True`; real-data smoke tests enable it.
 - **Weights** are integer multiples of 5%, every selected fund gets ≥5%, sum = 100. With N=20 every fund gets exactly 5%.
 - **Tunables** live in `fundexpert/config.py` — priority weights, risk λ, horizon buckets, default cap, weight epsilon, news pass (Tavily query top-K, keywords, penalty, cache TTL).
+- **LLM selection mode** (opt-in, issue #51): `PipelineConfig.selection_mode` is `"quant"` (default, unchanged output) or `"llm"`. In LLM mode every stage up to and including the news penalty still runs and `pick_top` still decides how many funds the caps allow; `fundexpert/llm/picker.py` then asks the model to choose that many funds from the shortlist and give each a weight and a reason. `fundexpert/llm/client.py` calls `https://openrouter.ai/api/v1/chat/completions` (`OPENROUTER_API_KEY`, strict `json_schema`) or `https://ollama.com/api/chat` (`OLLAMA_API_KEY`, no streaming, and no `format` because Ollama Cloud does not support structured outputs: the prompt asks for JSON and `parse_json_content` accepts a fenced or prose-wrapped object) with only the standard library. Never use an answer that fails `validate_answer`, and never fall back to the quant picks: a missing key, transport failure or invalid answer raises `LLMError` (`LLM_KEY_MISSING` → API 503, `LLM_UNAVAILABLE`/`LLM_INVALID_RESPONSE` → API 502; CLI exits 2). The web request fields are `selection_mode`, `llm_provider` and `llm_model`; the API checks the key before any data refresh. The response's `selection` block, each fund's `reason`, the header and history records carry the mode, provider and model. CLI: `--llm openrouter|ollama` and `--llm-model`. Tunables: `LLMConfig` in `config.py`. Default models live in `PROVIDERS` (`llm/client.py`) and `LLM_PROVIDER_OPTIONS` (`frontend/src/config.js`); keep them in step. OpenRouter defaults to the free, rate-limited `nvidia/nemotron-3.5-super-vl:free` (it supports strict structured outputs); free models can be withdrawn, so replace it when OpenRouter drops it.
 - **News pass** (`--news`, opt-in): Tavily search per top-K candidate by quant score; any hit on a Turkish negative-news keyword (`soruşturma`, `iflas`, etc.) deducts a fixed `−0.20` from the fund's score before `pick_top`. Requires `TAVILY_API_KEY` env var; missing key → fail-soft (warning + skip). Module: `fundexpert/news/` (`match.py`, `tavily.py`, `penalty.py`). Cache: `~/.fundexpert/news_cache/` 1h TTL.
 - **News source filtering**: `NewsConfig.domain_allowlist` is forwarded to Tavily as `include_domains`, restricting search server-side to curated neutral Turkish financial outlets. Extend it only with neutral sources—never issuer-owned domains. `excluded_domain_substrings` drops hostnames containing `portfoy`/`portföy` as defense in depth. The cache key includes both lists.
 

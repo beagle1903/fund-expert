@@ -1159,6 +1159,24 @@ tbody tr:hover {
   margin-bottom: 16px;
 }
 
+.portfolio-selection {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  margin: -8px 0 20px;
+}
+
+.portfolio-selection p + p {
+  margin-top: 4px;
+}
+
+.fund-reason {
+  margin: 6px 0 0;
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+  line-height: 1.4;
+  max-width: 60ch;
+}
+
 .portfolio-filter {
   color: var(--text-secondary);
   font-size: 0.9rem;
