@@ -94,7 +94,7 @@ def test_valid_answer_becomes_weighted_portfolio_with_reasons():
     assert weighted["llm_reason"].iloc[0] == "why F00"
     assert {"score", "strategy", "sector", "return_contrib"} <= set(weighted.columns)
     assert result.meta["attempts"] == 1
-    assert result.meta["model"] == "openai/gpt-oss-120b"
+    assert result.meta["model"] == "nvidia/nemotron-3.5-super-vl:free"
     assert result.meta["replaced"] == [{"fon_kodu": "F04", "fon_adi": "FUND F04"}]
     assert result.meta["added"] == [{"fon_kodu": "F05", "fon_adi": "FUND F05"}]
     assert len(calls) == 1
