@@ -11,12 +11,14 @@ from fundexpert.config import (
     HISTORY_DIR,
     LEGACY_FUND_SCOPE,
     NEWS_API_KEY_ENV,
+    LLMConfig,
 )
 from fundexpert.data.loader import load_candidates_for_universe
 from fundexpert.data.refresh import DataRefreshError, refresh_universe
 from fundexpert.founders import available_founders
 from fundexpert.fund_scope import filter_by_fund_scope
 from fundexpert.history.store import load_last_run, save_run
+from fundexpert.llm.client import LLMError, api_key_from_env, provider_spec
 from fundexpert.pipeline import run_pipeline, PipelineConfig
 from fundexpert.render.diff import render_diff
 from fundexpert.render.table import render_portfolio
@@ -70,7 +72,34 @@ def main() -> int:
         action="store_true",
         help="Bugün indirilmiş veri olsa da yeniden indir",
     )
+    parser.add_argument(
+        "--llm",
+        choices=("openrouter", "ollama"),
+        default=None,
+        help=(
+            "Fonları ve ağırlıkları LLM seçsin (OpenRouter: OPENROUTER_API_KEY, "
+            "Ollama Cloud: OLLAMA_API_KEY env var)"
+        ),
+    )
+    parser.add_argument(
+        "--llm-model",
+        default=None,
+        help="--llm ile kullanılacak model (varsayılan: sağlayıcının varsayılanı)",
+    )
     args = parser.parse_args()
+    if args.llm_model and not args.llm:
+        parser.error("--llm-model yalnızca --llm ile kullanılabilir")
+
+    llm_api_key = None
+    if args.llm:
+        llm_api_key = api_key_from_env(args.llm)
+        if llm_api_key is None:
+            spec = provider_spec(args.llm)
+            print(
+                f"LLM seçimi için {spec.api_key_env} ortam değişkeni gerekli ({spec.label}).",
+                file=sys.stderr,
+            )
+            return 2
 
     now = datetime.now()
     candidates_by_universe: dict[str, Any] = {}
@@ -158,11 +187,18 @@ def main() -> int:
             now=now,
             news_enabled=args.news,
             news_api_key=news_api_key,
+            selection_mode="llm" if args.llm else "quant",
+            llm_config=LLMConfig(provider=args.llm or "openrouter", model=args.llm_model),
+            llm_api_key=llm_api_key,
         )
-        result = run_pipeline(
-            candidates=candidates,
-            config=config,
-        )
+        try:
+            result = run_pipeline(
+                candidates=candidates,
+                config=config,
+            )
+        except LLMError as exc:
+            print(f"LLM seçimi başarısız ({u}): {exc}", file=sys.stderr)
+            return 2
         if result.header.get("warning"):
             print(f"Uyarı ({u}): {result.header['warning']}", file=sys.stderr)
 
@@ -174,7 +210,13 @@ def main() -> int:
         except OSError as e:
             print(f"Uyarı: Tarihçe kaydedilemedi: {e}", file=sys.stderr)
 
-        render_portfolio(result.weighted, result.header, news=result.hits_for_render or None, news_meta=result.news_meta)
+        render_portfolio(
+            result.weighted,
+            result.header,
+            news=result.hits_for_render or None,
+            news_meta=result.news_meta,
+            selection_meta=result.selection_meta,
+        )
 
         if args.diff_last:
             if previous_run is None:

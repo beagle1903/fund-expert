@@ -58,3 +58,28 @@ def pick_top(
             )
         return out, warning
     return out, None
+
+
+def cap_violations(
+    selected: pd.DataFrame,
+    max_per_type: int,
+    max_per_sector: int | None = None,
+) -> list[str]:
+    """Describe every strategy/sector bucket in *selected* that exceeds its cap.
+
+    Uses the same exemptions as `pick_top`: the "other" strategy and the
+    "diversified" sector are never capped.
+    """
+    problems: list[str] = []
+    for bucket, count in selected["strategy"].value_counts().items():
+        if bucket != "other" and count > max_per_type:
+            problems.append(
+                f"strategy '{bucket}' has {count} funds; the cap is {max_per_type}"
+            )
+    if max_per_sector is not None and "sector" in selected.columns:
+        for sector, count in selected["sector"].value_counts().items():
+            if sector != "diversified" and count > max_per_sector:
+                problems.append(
+                    f"sector '{sector}' has {count} funds; the cap is {max_per_sector}"
+                )
+    return problems

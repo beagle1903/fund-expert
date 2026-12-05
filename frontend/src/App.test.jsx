@@ -253,6 +253,46 @@ describe('App', () => {
     ).toBe('relaxed');
   });
 
+  it('sends LLM picking with the chosen provider and model', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('AAA');
+
+    await openPortfolioSettings(user);
+    expect(screen.queryByLabelText('LLM provider')).not.toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText('Picked by'), 'llm');
+    await user.selectOptions(screen.getByLabelText('LLM provider'), 'ollama');
+    expect(screen.getByText('OLLAMA_API_KEY')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Model'), 'qwen3:32b');
+
+    await user.click(screen.getByRole('button', { name: 'Apply settings' }));
+    expect(screen.getByText('LLM · Ollama Cloud')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+    const generateCalls = () =>
+      fetch.mock.calls.filter(([url]) => url === '/api/generate');
+    await waitFor(() => expect(generateCalls()).toHaveLength(2));
+    const body = JSON.parse(generateCalls()[1][1].body);
+    expect(body.selection_mode).toBe('llm');
+    expect(body.llm_provider).toBe('ollama');
+    expect(body.llm_model).toBe('qwen3:32b');
+  });
+
+  it('sends a blank model as null so the provider default applies', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('AAA');
+
+    await openPortfolioSettings(user);
+    await user.selectOptions(screen.getByLabelText('Picked by'), 'llm');
+    await user.type(screen.getByLabelText('Model'), '  ');
+    await user.click(screen.getByRole('button', { name: 'Apply settings' }));
+    await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+    const generateCalls = () =>
+      fetch.mock.calls.filter(([url]) => url === '/api/generate');
+    await waitFor(() => expect(generateCalls()).toHaveLength(2));
+    expect(JSON.parse(generateCalls()[1][1].body).llm_model).toBeNull();
+  });
+
   it('offers universe-specific fund scopes and sends the applied scope', async () => {
     const user = userEvent.setup();
     render(<App />);

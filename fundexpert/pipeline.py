@@ -14,8 +14,12 @@ from fundexpert.config import (
     DEFAULT_SELECTION_CONFIG,
     NewsConfig,
     DEFAULT_NEWS_CONFIG,
+    LLMConfig,
+    DEFAULT_LLM_CONFIG,
+    SelectionMode,
     resolve_diversification_caps,
 )
+from fundexpert.llm.picker import llm_pick
 from fundexpert.news.penalty import apply_negative_news_penalty
 from fundexpert.scoring.horizon import apply_horizon
 from fundexpert.scoring.score import score_candidates
@@ -52,6 +56,10 @@ class PipelineConfig:
     scoring_config: ScoringConfig = field(default_factory=lambda: DEFAULT_SCORING_CONFIG)
     selection_config: SelectionConfig = field(default_factory=lambda: DEFAULT_SELECTION_CONFIG)
     news_config: NewsConfig = field(default_factory=lambda: DEFAULT_NEWS_CONFIG)
+    # "llm" hands the final pick and weights to an LLM (see fundexpert/llm/).
+    selection_mode: SelectionMode = "quant"
+    llm_config: LLMConfig = field(default_factory=lambda: DEFAULT_LLM_CONFIG)
+    llm_api_key: str | None = None
 
 
 @dataclass
@@ -60,6 +68,7 @@ class PipelineResult:
     header: dict[str, Any]
     hits_for_render: dict[str, list]
     news_meta: dict[str, Any]
+    selection_meta: dict[str, Any] = field(default_factory=lambda: {"mode": "quant"})
 
 
 def run_pipeline(
@@ -140,7 +149,36 @@ def run_pipeline(
     selected, warning = pick_top(
         scored, n=config.n, max_per_type=max_per_type, max_per_sector=max_per_sector,
     )
-    weighted = compute_weights(selected, config.selection_config)
+    selection_meta: dict[str, Any] = {"mode": "quant"}
+    if config.selection_mode == "llm":
+        # The quant picks set the portfolio size the caps allow and stay in
+        # the LLM shortlist; the LLM then chooses the funds and their weights.
+        llm_selection = llm_pick(
+            scored,
+            selected,
+            max_per_type=max_per_type,
+            max_per_sector=max_per_sector,
+            settings={
+                "universe": config.universe,
+                "risk_level": config.risk_level,
+                "horizon": config.horizon,
+                "volume_priority": config.volume_priority,
+                "fee_priority": config.fee_priority,
+                "momentum_priority": config.momentum_priority,
+                "founder": config.founder,
+            },
+            config=config.llm_config,
+            api_key=config.llm_api_key,
+            news_titles_by_code={
+                code: [hit.title for hit in hits] for code, hits in hits_by_code.items()
+            },
+        )
+        weighted = llm_selection.weighted
+        selection_meta = llm_selection.meta
+    elif config.selection_mode == "quant":
+        weighted = compute_weights(selected, config.selection_config)
+    else:
+        raise ValueError(f"Unsupported selection mode: {config.selection_mode!r}.")
 
     if config.validate_schemas:
         from fundexpert.schemas import SelectedPortfolioSchema
@@ -159,7 +197,7 @@ def run_pipeline(
     # and at least one fund got hits — otherwise pre/post pick_top runs are
     # identical by construction.
     displaced: list[dict[str, Any]] = []
-    if config.news_enabled and hits_by_code:
+    if config.news_enabled and hits_by_code and config.selection_mode == "quant":
         displaced = compute_displaced_funds(
             scored_pre=scored_pre,
             picked_codes=picked_codes,
@@ -188,7 +226,11 @@ def run_pipeline(
         "max_per_sector": max_per_sector,
         "warning": warning,
         "excluded_horizon": excluded_horizon,
+        "selection_mode": config.selection_mode,
     }
+    if config.selection_mode == "llm":
+        header["llm_provider"] = selection_meta["provider"]
+        header["llm_model"] = selection_meta["model"]
 
     if not config.news_enabled:
         news_meta: dict[str, Any] = {"enabled": False}
@@ -206,4 +248,5 @@ def run_pipeline(
         header=header,
         hits_for_render=hits_for_render,
         news_meta=news_meta,
+        selection_meta=selection_meta,
     )

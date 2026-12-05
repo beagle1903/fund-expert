@@ -21,7 +21,15 @@ from fundexpert.build_profile import (
     load_build_profile,
     save_build_profile,
 )
-from fundexpert.config import DATA_ROOT, HISTORY_DIR, DiversificationMode, FundScope
+from fundexpert.config import (
+    DATA_ROOT,
+    HISTORY_DIR,
+    DiversificationMode,
+    FundScope,
+    LLMConfig,
+    LLMProvider,
+    SelectionMode,
+)
 from fundexpert.data.bundle import (
     ActiveDataBundle,
     BundleValidationError,
@@ -39,6 +47,7 @@ from fundexpert.data.refresh import (
 from fundexpert.founders import available_founders
 from fundexpert.fund_scope import FundScopeUnavailableError, filter_by_fund_scope
 from fundexpert.history.store import save_run
+from fundexpert.llm.client import LLMError, api_key_from_env, provider_spec
 from fundexpert.pipeline import PipelineConfig, run_pipeline
 from fundexpert.utils.rules import get_editable_rules, save_editable_rules
 from fundexpert.utils.text import turkish_lower
@@ -71,6 +80,11 @@ class GenerateRequest(BaseModel):
     founder: str | None = Field(default=None, min_length=1, max_length=200)
     news_enabled: bool = False
     refresh_data: bool = False
+    selection_mode: SelectionMode = "quant"
+    llm_provider: LLMProvider = "openrouter"
+    llm_model: str | None = Field(
+        default=None, min_length=1, max_length=120, pattern=r"^[A-Za-z0-9._:/@-]+$"
+    )
 
 
 class ScoreBreakdown(BaseModel):
@@ -91,6 +105,7 @@ class PortfolioFund(BaseModel):
     score: float
     risk: int | None
     breakdown: ScoreBreakdown
+    reason: str | None = None
 
 
 class DataSnapshot(BaseModel):
@@ -206,6 +221,9 @@ class PortfolioHeader(BaseModel):
     n: int
     warning: str | None
     excluded_horizon: int
+    selection_mode: SelectionMode = "quant"
+    llm_provider: LLMProvider | None = None
+    llm_model: str | None = None
 
 
 class NewsHitResponse(BaseModel):
@@ -231,12 +249,42 @@ class NewsMetaResponse(BaseModel):
     displaced: list[DisplacedFundResponse] = Field(default_factory=list)
 
 
+class FundRef(BaseModel):
+    fon_kodu: str
+    fon_adi: str
+
+
+class SelectionMetaResponse(BaseModel):
+    mode: SelectionMode
+    provider: LLMProvider | None = None
+    model: str | None = None
+    attempts: int = 0
+    shortlist_size: int = 0
+    replaced: list[FundRef] = Field(default_factory=list)
+    added: list[FundRef] = Field(default_factory=list)
+
+
 class GenerateResponse(BaseModel):
     weighted: list[PortfolioFund]
     header: PortfolioHeader
     hits_for_render: dict[str, list[NewsHitResponse]]
     news_meta: NewsMetaResponse
+    selection: SelectionMetaResponse
     data_snapshot: DataSnapshot
+
+
+_LLM_ERROR_STATUS = {
+    LLMError.KEY_MISSING: 503,
+    LLMError.UNAVAILABLE: 502,
+    LLMError.INVALID_RESPONSE: 502,
+}
+
+
+def _llm_http_error(exc: LLMError) -> HTTPException:
+    return HTTPException(
+        status_code=_LLM_ERROR_STATUS.get(exc.code, 502),
+        detail={"code": exc.code, "message": str(exc)},
+    )
 
 
 @dataclass(frozen=True)
@@ -354,6 +402,7 @@ def _safe_number(value: Any) -> float:
 
 def _project_portfolio(weighted: pd.DataFrame) -> list[PortfolioFund]:
     projected: list[PortfolioFund] = []
+    has_reasons = "llm_reason" in weighted.columns
     for _, row in weighted.iterrows():
         risk = None if pd.isna(row["risk"]) else int(row["risk"])
         projected.append(
@@ -373,6 +422,7 @@ def _project_portfolio(weighted: pd.DataFrame) -> list[PortfolioFund]:
                     risk_penalty=_safe_number(row["risk_penalty"]),
                     news_penalty=_safe_number(row["news_penalty"]),
                 ),
+                reason=str(row["llm_reason"]) if has_reasons else None,
             )
         )
     return projected
@@ -544,6 +594,17 @@ def update_selection_rules(req: SelectionRules) -> SelectionRules:
 
 @app.post("/api/generate", response_model=GenerateResponse)
 def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
+    llm_api_key = None
+    if req.selection_mode == "llm":
+        # Fail before any refresh or scoring when the provider has no key.
+        llm_api_key = api_key_from_env(req.llm_provider)
+        if llm_api_key is None:
+            spec = provider_spec(req.llm_provider)
+            raise _llm_http_error(LLMError(
+                LLMError.KEY_MISSING,
+                f"{spec.label} needs an API key in the {spec.api_key_env} environment variable.",
+            ))
+
     if req.refresh_data:
         _refresh_data(req.universe)
 
@@ -593,6 +654,9 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
         now=datetime.now(),
         news_enabled=req.news_enabled,
         news_api_key=os.environ.get("TAVILY_API_KEY") if req.news_enabled else None,
+        selection_mode=req.selection_mode,
+        llm_config=LLMConfig(provider=req.llm_provider, model=req.llm_model),
+        llm_api_key=llm_api_key,
     )
 
     try:
@@ -604,6 +668,10 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
             for code, items in result.hits_for_render.items()
         }
         news_meta = NewsMetaResponse.model_validate(result.news_meta)
+        selection = SelectionMetaResponse.model_validate(result.selection_meta)
+    except LLMError as exc:
+        logger.warning("LLM selection failed: %s", exc)
+        raise _llm_http_error(exc) from exc
     except Exception as exc:
         logger.exception("Unexpected portfolio generation failure.")
         raise HTTPException(
@@ -626,5 +694,6 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
         header=header,
         hits_for_render=hits,
         news_meta=news_meta,
+        selection=selection,
         data_snapshot=DataSnapshot.model_validate(manifest.to_snapshot_dict()),
     )

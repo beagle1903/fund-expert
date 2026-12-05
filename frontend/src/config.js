@@ -28,6 +28,20 @@ export const HORIZON_OPTIONS = [
   { value: 'long', label: 'Long' },
 ];
 
+export const SELECTION_MODE_OPTIONS = [
+  { value: 'quant', label: 'Quant score' },
+  { value: 'llm', label: 'LLM picks' },
+];
+
+export const LLM_PROVIDER_OPTIONS = [
+  { value: 'openrouter', label: 'OpenRouter', keyEnv: 'OPENROUTER_API_KEY', defaultModel: 'openai/gpt-oss-120b' },
+  { value: 'ollama', label: 'Ollama Cloud', keyEnv: 'OLLAMA_API_KEY', defaultModel: 'gpt-oss:120b' },
+];
+
+export function getLlmProvider(value) {
+  return LLM_PROVIDER_OPTIONS.find((option) => option.value === value) ?? LLM_PROVIDER_OPTIONS[0];
+}
+
 export const PRIORITY_OPTIONS = [
   { value: 'low', label: 'Low' },
   { value: 'medium', label: 'Medium' },
@@ -58,4 +72,7 @@ export const DEFAULT_CONFIG = {
   diversification_mode: 'balanced',
   news_enabled: false,
   refresh_data: true,
+  selection_mode: 'quant',
+  llm_provider: 'openrouter',
+  llm_model: null,
 };

@@ -5,6 +5,7 @@ import {
   PRIORITY_OPTIONS,
   getDiversificationCap,
   getFundScopeLabel,
+  getLlmProvider,
 } from '../config.js';
 
 function getLabel(options, value) {
@@ -61,6 +62,14 @@ export default function ControlPanel({
           <div className="profile-item">
             <span>Diversification</span>
             <strong>{diversificationLabel}</strong>
+          </div>
+          <div className="profile-item">
+            <span>Picked by</span>
+            <strong>
+              {config.selection_mode === 'llm'
+                ? `LLM · ${getLlmProvider(config.llm_provider).label}`
+                : 'Quant score'}
+            </strong>
           </div>
         </div>
 
