@@ -26,6 +26,7 @@ def render_portfolio(
     header: dict[str, Any],
     news: dict[str, list[dict[str, Any]]] | None,
     news_meta: dict[str, Any] | None = None,
+    selection_meta: dict[str, Any] | None = None,
 ) -> None:
     """Print header block + table + (optional) news footer to stdout.
 
@@ -36,6 +37,9 @@ def render_portfolio(
     total hits, displaced funds). When None, news-pass-specific output (header
     line, row markers, displaced footer) is suppressed — used by the
     programmatic snippet that doesn't compute news_meta.
+
+    `selection_meta` with mode "llm" adds the provider/model line, each
+    pick's reason, and the quant picks the LLM swapped out.
     """
     console = Console()
 
@@ -62,6 +66,15 @@ def render_portfolio(
         console.print(
             f"Aday havuzu: {header['candidate_total']} → {header['candidate_kept']} "
             f"(NaN/vade filtreleri sonrası)"
+        )
+
+    llm_mode = bool(selection_meta and selection_meta.get("mode") == "llm")
+    if llm_mode:
+        console.print(
+            f"Seçim: LLM ({escape(str(selection_meta['provider']))} / "
+            f"{escape(str(selection_meta['model']))})  •  "
+            f"kısa liste {selection_meta.get('shortlist_size', 0)} fon  •  "
+            f"{selection_meta.get('attempts', 0)} deneme"
         )
 
     if news_meta and news_meta.get("enabled"):
@@ -133,6 +146,18 @@ def render_portfolio(
             console.print(
                 f"  {escape(str(r['fon_kodu']))}  {_format_contributions(r)}"
             )
+
+    if llm_mode and "llm_reason" in selected.columns:
+        console.print("\n[bold]LLM gerekçeleri[/bold]")
+        for _, r in selected.iterrows():
+            console.print(
+                f"  {escape(str(r['fon_kodu']))}  {escape(str(r['llm_reason']))}",
+                soft_wrap=True,
+            )
+        replaced = selection_meta.get("replaced") or []
+        if replaced:
+            codes = ", ".join(escape(item["fon_kodu"]) for item in replaced)
+            console.print(f"\nLLM'in çıkardığı kantitatif seçimler: {codes}")
 
     if news:
         console.print(

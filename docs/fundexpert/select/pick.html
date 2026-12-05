@@ -33,6 +33,9 @@
             <li>
                     <a class="function" href="#pick_top">pick_top</a>
             </li>
+            <li>
+                    <a class="function" href="#cap_violations">cap_violations</a>
+            </li>
     </ul>
 
 
@@ -78,6 +81,24 @@ exempt — most non-themed funds live there and shouldn't be capped).</li>
 
 <p>The sector cap is only applied when <code>max_per_sector</code> is provided AND the
 DataFrame has a <code>sector</code> column, so existing callers keep working unchanged.</p>
+</div>
+
+
+                </section>
+                <section id="cap_violations">
+                    <div class="attr function">
+
+        <span class="def">def</span>
+        <span class="name">cap_violations</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">selected</span><span class="p">:</span> <span class="n">pandas</span><span class="o">.</span><span class="n">DataFrame</span>,</span><span class="param">	<span class="n">max_per_type</span><span class="p">:</span> <span class="nb">int</span>,</span><span class="param">	<span class="n">max_per_sector</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></span><span class="return-annotation">) -> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span>:</span></span>
+
+
+    </div>
+    <a class="headerlink" href="#cap_violations"></a>
+
+            <div class="docstring"><p>Describe every strategy/sector bucket in <em>selected</em> that exceeds its cap.</p>
+
+<p>Uses the same exemptions as <code><a href="#pick_top">pick_top</a></code>: the "other" strategy and the
+"diversified" sector are never capped.</p>
 </div>
 
 

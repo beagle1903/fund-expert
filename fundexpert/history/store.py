@@ -85,9 +85,13 @@ def _write_run(
         "max_per_type",
         "max_per_sector",
         "data_snapshot",
+        "selection_mode",
+        "llm_provider",
+        "llm_model",
     ):
         if key in header:
             record[key] = header[key]
+    has_reasons = "llm_reason" in selected.columns
     record["picks"] = [
         {
             "fon_kodu": str(r["fon_kodu"]),
@@ -97,6 +101,7 @@ def _write_run(
             "risk": int(r["risk"]) if pd.notna(r["risk"]) else None,
             "strategy": str(r.get("strategy", "")),
             "sector": str(r.get("sector", "")),
+            **({"reason": str(r["llm_reason"])} if has_reasons else {}),
         }
         for _, r in selected.iterrows()
     ]

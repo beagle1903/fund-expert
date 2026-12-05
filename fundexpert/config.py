@@ -128,6 +128,30 @@ DEFAULT_NEWS_CONFIG = NewsConfig()
 NEWS_API_KEY_ENV = DEFAULT_NEWS_CONFIG.api_key_env
 NEGATIVE_NEWS_PENALTY = DEFAULT_NEWS_CONFIG.negative_news_penalty
 
+# --- LLM selection mode --------------------------------------------------------
+
+SelectionMode = Literal["quant", "llm"]
+LLMProvider = Literal["openrouter", "ollama"]
+
+
+@dataclass(frozen=True)
+class LLMConfig:
+    """Opt-in LLM selection. The quant scorer still builds the shortlist."""
+
+    provider: LLMProvider = "openrouter"
+    # None picks the provider's default model (see fundexpert/llm/client.py).
+    model: str | None = None
+    # Shortlist = top (multiplier * N) by quant score, plus the quant picks.
+    shortlist_multiplier: int = 3
+    timeout_seconds: int = 120
+    # Total LLM calls per run: the first answer plus retries with the errors.
+    max_attempts: int = 2
+    temperature: float = 0.2
+    max_reason_chars: int = 300
+
+
+DEFAULT_LLM_CONFIG = LLMConfig()
+
 # --- Paths -------------------------------------------------------------------
 
 LAST_RUN_FILE: Path = Path.home() / ".fundexpert" / "last.json"

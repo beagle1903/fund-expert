@@ -62,6 +62,7 @@ def test_generate_returns_projected_contract_and_snapshot(client):
         "header",
         "hits_for_render",
         "news_meta",
+        "selection",
         "data_snapshot",
     }
     assert len(body["weighted"]) == 3
@@ -75,7 +76,11 @@ def test_generate_returns_projected_contract_and_snapshot(client):
         "score",
         "risk",
         "breakdown",
+        "reason",
     }
+    assert all(item["reason"] is None for item in body["weighted"])
+    assert body["selection"]["mode"] == "quant"
+    assert body["header"]["selection_mode"] == "quant"
     breakdown = body["weighted"][0]["breakdown"]
     assert set(breakdown) == {
         "return_contrib",
@@ -494,6 +499,7 @@ def test_generate_writes_run_the_cli_history_loader_can_read(client):
         "header",
         "hits_for_render",
         "news_meta",
+        "selection",
         "data_snapshot",
     }
     record = load_last_run("tefas", history_dir=api.HISTORY_DIR)

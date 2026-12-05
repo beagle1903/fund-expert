@@ -5,9 +5,12 @@ import {
   DEFAULT_CONFIG,
   DIVERSIFICATION_OPTIONS,
   HORIZON_OPTIONS,
+  LLM_PROVIDER_OPTIONS,
   PRIORITY_OPTIONS,
+  SELECTION_MODE_OPTIONS,
   UNIVERSE_OPTIONS,
   getDiversificationCap,
+  getLlmProvider,
   getFundScopeLabel,
   getFundScopeOptions,
 } from '../config.js';
@@ -92,7 +95,7 @@ export default function PortfolioSettings({
         ? checked
         : type === 'range'
           ? Number(value)
-          : name === 'founder' && value === ''
+          : (name === 'founder' || name === 'llm_model') && value.trim() === ''
             ? null
             : value;
 
@@ -116,6 +119,7 @@ export default function PortfolioSettings({
     draftConfig.n,
     draftConfig.diversification_mode,
   );
+  const llmProvider = getLlmProvider(draftConfig.llm_provider);
 
   return (
     <div className="settings-modal-backdrop" role="presentation">
@@ -316,6 +320,56 @@ export default function PortfolioSettings({
                 </p>
               </div>
             </div>
+          </section>
+
+          <section className="settings-section" aria-labelledby="settings-picking-title">
+            <div className="settings-section-heading">
+              <div>
+                <h3 id="settings-picking-title">Fund picking</h3>
+                <p>
+                  Quant score picks the top funds by score. LLM picks lets a model choose
+                  and weight funds from the quant shortlist, within the same caps.
+                </p>
+              </div>
+            </div>
+            <div className="settings-grid settings-grid-three">
+              <SelectField
+                label="Picked by"
+                name="selection_mode"
+                value={draftConfig.selection_mode}
+                onChange={handleChange}
+                options={SELECTION_MODE_OPTIONS}
+              />
+              {draftConfig.selection_mode === 'llm' && (
+                <>
+                  <SelectField
+                    label="LLM provider"
+                    name="llm_provider"
+                    value={draftConfig.llm_provider}
+                    onChange={handleChange}
+                    options={LLM_PROVIDER_OPTIONS}
+                  />
+                  <div className="settings-field">
+                    <label htmlFor="settings-llm_model">Model</label>
+                    <input
+                      id="settings-llm_model"
+                      type="text"
+                      name="llm_model"
+                      maxLength={120}
+                      placeholder={llmProvider.defaultModel}
+                      value={draftConfig.llm_model ?? ''}
+                      onChange={handleChange}
+                    />
+                  </div>
+                </>
+              )}
+            </div>
+            {draftConfig.selection_mode === 'llm' && (
+              <p className="settings-inline-note">
+                The API server reads the key from <code>{llmProvider.keyEnv}</code>. Leave
+                the model blank to use {llmProvider.defaultModel}.
+              </p>
+            )}
           </section>
 
           <section className="settings-section" aria-labelledby="settings-passes-title">

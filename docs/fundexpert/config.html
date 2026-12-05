@@ -145,6 +145,45 @@
                     <a class="variable" href="#NEGATIVE_NEWS_PENALTY">NEGATIVE_NEWS_PENALTY</a>
             </li>
             <li>
+                    <a class="variable" href="#SelectionMode">SelectionMode</a>
+            </li>
+            <li>
+                    <a class="variable" href="#LLMProvider">LLMProvider</a>
+            </li>
+            <li>
+                    <a class="class" href="#LLMConfig">LLMConfig</a>
+                            <ul class="memberlist">
+                        <li>
+                                <a class="function" href="#LLMConfig.__init__">LLMConfig</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.provider">provider</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.model">model</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.shortlist_multiplier">shortlist_multiplier</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.timeout_seconds">timeout_seconds</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.max_attempts">max_attempts</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.temperature">temperature</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#LLMConfig.max_reason_chars">max_reason_chars</a>
+                        </li>
+                </ul>
+
+            </li>
+            <li>
+                    <a class="variable" href="#DEFAULT_LLM_CONFIG">DEFAULT_LLM_CONFIG</a>
+            </li>
+            <li>
                     <a class="variable" href="#LAST_RUN_FILE">LAST_RUN_FILE</a>
             </li>
             <li>
@@ -598,6 +637,155 @@
 
     </div>
     <a class="headerlink" href="#NEGATIVE_NEWS_PENALTY"></a>
+
+
+
+                </section>
+                <section id="SelectionMode">
+                    <div class="attr variable">
+            <span class="name">SelectionMode</span>        =
+<span class="default_value">typing.Literal[&#39;quant&#39;, &#39;llm&#39;]</span>
+
+
+    </div>
+    <a class="headerlink" href="#SelectionMode"></a>
+
+
+
+                </section>
+                <section id="LLMProvider">
+                    <div class="attr variable">
+            <span class="name">LLMProvider</span>        =
+<span class="default_value">typing.Literal[&#39;openrouter&#39;, &#39;ollama&#39;]</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMProvider"></a>
+
+
+
+                </section>
+                <section id="LLMConfig">
+                    <div class="attr class">
+                    <div class="decorator decorator-dataclass">@dataclass(frozen=True)</div>
+
+    <span class="def">class</span>
+    <span class="name">LLMConfig</span>:
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig"></a>
+
+            <div class="docstring"><p>Opt-in LLM selection. The quant scorer still builds the shortlist.</p>
+</div>
+
+
+                            <div id="LLMConfig.__init__" class="classattr">
+                                <div class="attr function">
+
+        <span class="name">LLMConfig</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">provider</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'openrouter'</span><span class="p">,</span> <span class="s1">'ollama'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'openrouter'</span>,</span><span class="param">	<span class="n">model</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>,</span><span class="param">	<span class="n">shortlist_multiplier</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span>,</span><span class="param">	<span class="n">timeout_seconds</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">120</span>,</span><span class="param">	<span class="n">max_attempts</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">2</span>,</span><span class="param">	<span class="n">temperature</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.2</span>,</span><span class="param">	<span class="n">max_reason_chars</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">300</span></span>)</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.__init__"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.provider" class="classattr">
+                                <div class="attr variable">
+            <span class="name">provider</span><span class="annotation">: Literal[&#39;openrouter&#39;, &#39;ollama&#39;]</span>        =
+<span class="default_value">&#39;openrouter&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.provider"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.model" class="classattr">
+                                <div class="attr variable">
+            <span class="name">model</span><span class="annotation">: str | None</span>        =
+<span class="default_value">None</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.model"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.shortlist_multiplier" class="classattr">
+                                <div class="attr variable">
+            <span class="name">shortlist_multiplier</span><span class="annotation">: int</span>        =
+<span class="default_value">3</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.shortlist_multiplier"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.timeout_seconds" class="classattr">
+                                <div class="attr variable">
+            <span class="name">timeout_seconds</span><span class="annotation">: int</span>        =
+<span class="default_value">120</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.timeout_seconds"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.max_attempts" class="classattr">
+                                <div class="attr variable">
+            <span class="name">max_attempts</span><span class="annotation">: int</span>        =
+<span class="default_value">2</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.max_attempts"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.temperature" class="classattr">
+                                <div class="attr variable">
+            <span class="name">temperature</span><span class="annotation">: float</span>        =
+<span class="default_value">0.2</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.temperature"></a>
+
+
+
+                            </div>
+                            <div id="LLMConfig.max_reason_chars" class="classattr">
+                                <div class="attr variable">
+            <span class="name">max_reason_chars</span><span class="annotation">: int</span>        =
+<span class="default_value">300</span>
+
+
+    </div>
+    <a class="headerlink" href="#LLMConfig.max_reason_chars"></a>
+
+
+
+                            </div>
+                </section>
+                <section id="DEFAULT_LLM_CONFIG">
+                    <div class="attr variable">
+            <span class="name">DEFAULT_LLM_CONFIG</span>        =
+<input id="DEFAULT_LLM_CONFIG-view-value" class="view-value-toggle-state" type="checkbox" aria-hidden="true" tabindex="-1">
+            <label class="view-value-button pdoc-button" for="DEFAULT_LLM_CONFIG-view-value"></label><span class="default_value">LLMConfig(provider=&#39;openrouter&#39;, model=None, shortlist_multiplier=3, timeout_seconds=120, max_attempts=2, temperature=0.2, max_reason_chars=300)</span>
+
+
+    </div>
+    <a class="headerlink" href="#DEFAULT_LLM_CONFIG"></a>
 
 
 

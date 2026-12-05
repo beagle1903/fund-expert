@@ -52,4 +52,40 @@ describe('PortfolioTable', () => {
     expect(screen.getByText('News penalty')).toBeInTheDocument();
     expect(screen.getByText('−0.2000')).toBeInTheDocument();
   });
+
+  it('shows LLM reasons and the quant picks it left out', () => {
+    render(
+      <PortfolioTable
+        header={header}
+        hitsForRender={{}}
+        selection={{
+          mode: 'llm',
+          provider: 'openrouter',
+          model: 'vendor/model',
+          attempts: 2,
+          shortlist_size: 24,
+          replaced: [{ fon_kodu: 'ZZZ', fon_adi: 'ZED FON' }],
+          added: [],
+        }}
+        weighted={[{ ...weighted[0], reason: 'Low fee and steady returns.' }]}
+      />,
+    );
+
+    expect(screen.getByText('Low fee and steady returns.')).toBeInTheDocument();
+    expect(screen.getByText('vendor/model')).toBeInTheDocument();
+    expect(screen.getByText(/24-fund quant shortlist after 2 attempts/)).toBeInTheDocument();
+    expect(screen.getByText('Quant picks it left out: ZZZ.')).toBeInTheDocument();
+  });
+
+  it('shows no LLM note for quant picks', () => {
+    render(
+      <PortfolioTable
+        header={header}
+        hitsForRender={{}}
+        selection={{ mode: 'quant' }}
+        weighted={weighted}
+      />,
+    );
+    expect(screen.queryByText(/quant shortlist/)).not.toBeInTheDocument();
+  });
 });
