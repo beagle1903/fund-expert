@@ -190,5 +190,5 @@ To refresh generated API documentation:
 
 Historical design documents under `docs/01-*.md` through
 `docs/implementation-plan.md` describe the original pre-implementation design
-and are retained for context. This README, `AGENTS.md`, the source, and tests
-are the live contract.
+and are retained for context. This README, `AGENTS.md`, `docs/conventions.md`,
+the source, and tests are the live contract.

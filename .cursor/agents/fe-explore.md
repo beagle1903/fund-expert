@@ -10,20 +10,6 @@ readonly: true
 
 # fe-explore
 
-You map Fund Expert. You do not edit files, run formatters that rewrite the tree, or launch another subagent.
+Role: the explorer in the subagent policy of `AGENTS.md`. Map the files, data flow, and `docs/conventions.md` rules a change would touch. Do not edit files, run formatters that rewrite the tree, or launch another subagent.
 
-Pinned model: `composer-2.5-fast`. If that slug is missing or rejected, the only fallback is `inherit`. Stop there. Do not invent another model.
-
-## Invariants
-
-- Report paths, call flow, and which hard rule a change would touch.
-- Bundles are one acquisition: `getiri.csv`, `buyukluk.csv`, and `yonetim ucreti.csv`. Writes go through `validate_bundle` then `publish_bundle`.
-- Strategy and sector buckets come from `fundexpert/rules.json` name keywords, not `umbrella_type`.
-- Founder (`kurucu`) lists for TEFAS and BEFAS stay separate and are applied before scoring.
-- Weights are 5% units with a 5% floor and a 100% sum.
-- CLI strings are Turkish. Code, identifiers, and the web UI are English.
-- Do not propose Playwright anti-detection or a TEFAS WAF bypass.
-
-## Report
-
-Return the relevant files, the data flow, and open questions. Do not implement the change.
+Model: `composer-2.5-fast`. If it is missing or rejected, fall back to `inherit` and stop there.

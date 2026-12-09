@@ -1,12 +1,9 @@
 # Fundexpert Documentation
 
-The live engineering contract is:
-
-1. The repository `README.md` for setup, data, API, and operation.
-2. `AGENTS.md` for implementation conventions and validation requirements.
-3. The source and automated tests for exact behavior.
-4. Generated API documentation under `docs/fundexpert/`.
-5. `docs/rules/workflow.md` and `docs/context/cursor-operator.md` for the `fe-` subagent roster. The always-on rule is `.cursor/rules/subagent-routing.mdc`.
+The read order for agents and contributors is defined once, in
+[`AGENTS.md`](../AGENTS.md). In short: `AGENTS.md`, then
+[`conventions.md`](conventions.md), then the repository `README.md`, then the
+source and tests. Generated API documentation lives under `docs/fundexpert/`.
 
 The numbered Markdown documents and `implementation-plan.md` are historical
 design records from before the CLI, Tavily news pass, strategy/sector caps,
