@@ -37,6 +37,26 @@ def _header():
     }
 
 
+def test_render_header_reports_serbest_funds_removed_for_retail(capsys):
+    header = {**_header(), "investor_type": "retail", "excluded_qualified_only": 386}
+    render_portfolio(_selected(), header, news=None)
+    out = capsys.readouterr().out
+    assert "386 Serbest fon" in out
+    assert "--qualified-investor" in out
+
+
+def test_render_header_marks_the_qualified_opt_in(capsys):
+    header = {**_header(), "investor_type": "qualified", "excluded_qualified_only": 0}
+    render_portfolio(_selected(), header, news=None)
+    assert "Yatırımcı: nitelikli" in capsys.readouterr().out
+
+
+def test_render_header_omits_investor_line_when_nothing_was_removed(capsys):
+    header = {**_header(), "investor_type": "retail", "excluded_qualified_only": 0}
+    render_portfolio(_selected(), header, news=None)
+    assert "Yatırımcı" not in capsys.readouterr().out
+
+
 def test_render_includes_fund_codes(capsys):
     render_portfolio(_selected(), _header(), news=None)
     captured = capsys.readouterr()

@@ -48,11 +48,13 @@ export async function generatePortfolio(config, { signal } = {}) {
   return payload;
 }
 
-export async function getFounders(universe, fundScope, { signal } = {}) {
-  const response = await fetch(
-    `/api/founders?universe=${encodeURIComponent(universe)}&fund_scope=${encodeURIComponent(fundScope)}`,
-    { signal },
-  );
+export async function getFounders(universe, fundScope, investorType, { signal } = {}) {
+  const query = new URLSearchParams({
+    universe,
+    fund_scope: fundScope,
+    investor_type: investorType,
+  });
+  const response = await fetch(`/api/founders?${query}`, { signal });
 
   let payload;
   try {

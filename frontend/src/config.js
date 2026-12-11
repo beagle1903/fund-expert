@@ -22,6 +22,12 @@ export function getFundScopeLabel(universe, fundScope) {
     ?.label;
 }
 
+// Serbest funds are sold only to qualified investors, so retail runs drop them.
+export const INVESTOR_TYPE_OPTIONS = [
+  { value: 'retail', label: 'Retail (no Serbest funds)' },
+  { value: 'qualified', label: 'Qualified investor' },
+];
+
 export const HORIZON_OPTIONS = [
   { value: 'short', label: 'Short' },
   { value: 'medium', label: 'Medium' },
@@ -62,6 +68,7 @@ export function getDiversificationCap(n, mode) {
 export const DEFAULT_CONFIG = {
   universe: 'tefas',
   fund_scope: 'open',
+  investor_type: 'retail',
   founder: null,
   risk_level: 'medium',
   horizon: 'medium',

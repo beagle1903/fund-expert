@@ -15,6 +15,7 @@ from fundexpert.config import (
 )
 from fundexpert.data.loader import load_candidates_for_universe
 from fundexpert.data.refresh import DataRefreshError, refresh_universe
+from fundexpert.eligibility import filter_by_investor_type
 from fundexpert.founders import available_founders
 from fundexpert.fund_scope import filter_by_fund_scope
 from fundexpert.history.store import load_last_run, save_run
@@ -59,6 +60,10 @@ def main() -> int:
         help="Seçilen modu geçersiz kılan sektör başına maksimum fon sayısı",
     )
     parser.add_argument(
+        "--qualified-investor", action="store_true",
+        help="Nitelikli yatırımcıya özel Serbest fonları da değerlendir",
+    )
+    parser.add_argument(
         "--diff-last", action="store_true",
         help="Önceki run ile portföy karşılaştırması göster",
     )
@@ -101,6 +106,7 @@ def main() -> int:
             )
             return 2
 
+    investor_type = "qualified" if args.qualified_investor else "retail"
     now = datetime.now()
     candidates_by_universe: dict[str, Any] = {}
 
@@ -137,10 +143,11 @@ def main() -> int:
         return candidates
 
     def founders_in_data(universe: str) -> list[str]:
-        """Founders that have at least one fund in the scope the CLI runs on."""
+        """Founders with at least one fund the CLI's scope and investor type allow."""
         scoped = filter_by_fund_scope(
             prepare(universe), LEGACY_FUND_SCOPE[universe], universe
         )
+        scoped, _ = filter_by_investor_type(scoped, investor_type)
         return [str(founder["name"]) for founder in available_founders(scoped)]
 
     last = load_last_run_state()
@@ -184,6 +191,7 @@ def main() -> int:
             max_per_type=args.max_per_type,
             max_per_sector=args.max_per_sector,
             founder=answers.get("founders", {}).get(u),
+            investor_type=investor_type,
             now=now,
             news_enabled=args.news,
             news_api_key=news_api_key,

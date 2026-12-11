@@ -101,7 +101,13 @@ CLI:
 ```powershell
 .venv\Scripts\python.exe -m fundexpert.cli
 .venv\Scripts\python.exe -m fundexpert.cli --news
+.venv\Scripts\python.exe -m fundexpert.cli --qualified-investor
 ```
+
+Serbest funds can be bought only by qualified investors, so every run drops
+Serbest-umbrella funds by default and reports how many it removed.
+`--qualified-investor` (CLI) or **Investor type → Qualified investor** (web)
+keeps them.
 
 Local web application:
 
@@ -146,12 +152,15 @@ and uses the quantitative portfolio unchanged.
 - `POST /api/generate` validates configuration and returns a projected
   portfolio, news metadata, and the exact data snapshot used. Optional
   `founder` limits the candidate pool before cleaning, scoring, and selection.
+  `investor_type` is `retail` (default, drops Serbest funds) or `qualified`;
+  the response header carries `investor_type` and `excluded_qualified_only`.
   Set `refresh_data=true` to freshness-check and, when needed, refresh the
   selected universe before generation.
 - `POST /api/data-refresh` refreshes one selected universe. `force=true`
   bypasses the once-per-day freshness check.
 - `GET /api/founders?universe=tefas|befas` returns only canonical founders
-  present in the active universe bundle, with fund counts.
+  present in the active universe bundle, with fund counts. Optional
+  `fund_scope` and `investor_type` match the generate request.
 - `GET /api/data-status` reports TEFAS/BEFAS availability, export metadata,
   record counts, and file hashes.
 - `GET /api/build-profile` returns the validated personal profile consumed by
