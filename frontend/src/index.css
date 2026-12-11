@@ -1071,6 +1071,12 @@ tbody tr:hover {
   letter-spacing: 0.05em;
 }
 
+.stat-note {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
 .charts-row {
   display: grid;
   grid-template-columns: 1fr 1fr;

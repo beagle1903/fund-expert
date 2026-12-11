@@ -13,6 +13,15 @@ export default function SummaryCards({ header, newsMeta, snapshot }) {
             : header.candidate_total}
         </div>
         <div className="stat-label">Funds Evaluated</div>
+        {header.investor_type === 'qualified' ? (
+          <div className="stat-note">Serbest funds eligible</div>
+        ) : header.excluded_qualified_only > 0 ? (
+          <div className="stat-note">
+            {header.excluded_qualified_only} Serbest{' '}
+            {header.excluded_qualified_only === 1 ? 'fund' : 'funds'} excluded
+            (qualified investors only)
+          </div>
+        ) : null}
       </div>
       <div className="glass-panel stat-card">
         <ShieldAlert size={24} color="var(--warning)" />

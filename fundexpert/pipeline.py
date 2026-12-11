@@ -6,7 +6,9 @@ import pandas as pd
 
 from fundexpert.config import (
     DiversificationMode,
+    DEFAULT_INVESTOR_TYPE,
     FundScope,
+    InvestorType,
     LEGACY_FUND_SCOPE,
     ScoringConfig,
     SelectionConfig,
@@ -30,6 +32,7 @@ from fundexpert.select.strategy import bucket_from_names
 from fundexpert.select.weights import compute_weights
 from fundexpert.data.merge import clean_candidates
 from fundexpert.founders import filter_by_founder, validate_founder
+from fundexpert.eligibility import filter_by_investor_type
 from fundexpert.fund_scope import filter_by_fund_scope
 from fundexpert.utils.text import turkish_upper_series
 
@@ -50,6 +53,8 @@ class PipelineConfig:
     founder: str | None = None
     # None keeps the universe's LEGACY_FUND_SCOPE (CLI and other non-web callers).
     fund_scope: FundScope | None = None
+    # "retail" (default) drops qualified-investor-only (Serbest) funds.
+    investor_type: InvestorType = DEFAULT_INVESTOR_TYPE
     news_enabled: bool = False
     news_api_key: str | None = None
     validate_schemas: bool = False
@@ -98,6 +103,9 @@ def run_pipeline(
     )
     fund_scope = config.fund_scope or LEGACY_FUND_SCOPE[config.universe]
     candidates = filter_by_fund_scope(candidates, fund_scope, config.universe)
+    candidates, excluded_qualified_only = filter_by_investor_type(
+        candidates, config.investor_type
+    )
     total = len(candidates)
 
     if config.founder is not None:
@@ -212,6 +220,8 @@ def run_pipeline(
         "timestamp": config.now,
         "universe":  config.universe,
         "fund_scope": fund_scope,
+        "investor_type": config.investor_type,
+        "excluded_qualified_only": excluded_qualified_only,
         "candidate_total": total,
         "candidate_after_founder": candidate_after_founder,
         "candidate_kept":  len(horizoned),

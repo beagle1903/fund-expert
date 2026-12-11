@@ -55,6 +55,9 @@
                                 <a class="variable" href="#GenerateRequest.fund_scope">fund_scope</a>
                         </li>
                         <li>
+                                <a class="variable" href="#GenerateRequest.investor_type">investor_type</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#GenerateRequest.risk_level">risk_level</a>
                         </li>
                         <li>
@@ -283,6 +286,9 @@
                                 <a class="variable" href="#FoundersResponse.fund_scope">fund_scope</a>
                         </li>
                         <li>
+                                <a class="variable" href="#FoundersResponse.investor_type">investor_type</a>
+                        </li>
+                        <li>
                                 <a class="variable" href="#FoundersResponse.founders">founders</a>
                         </li>
                 </ul>
@@ -335,6 +341,12 @@
                         </li>
                         <li>
                                 <a class="variable" href="#PortfolioHeader.fund_scope">fund_scope</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PortfolioHeader.investor_type">investor_type</a>
+                        </li>
+                        <li>
+                                <a class="variable" href="#PortfolioHeader.excluded_qualified_only">excluded_qualified_only</a>
                         </li>
                         <li>
                                 <a class="variable" href="#PortfolioHeader.candidate_total">candidate_total</a>
@@ -660,6 +672,18 @@
 
     </div>
     <a class="headerlink" href="#GenerateRequest.fund_scope"></a>
+
+
+
+                            </div>
+                            <div id="GenerateRequest.investor_type" class="classattr">
+                                <div class="attr variable">
+            <span class="name">investor_type</span><span class="annotation">: Literal[&#39;retail&#39;, &#39;qualified&#39;]</span>        =
+<span class="default_value">&#39;retail&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#GenerateRequest.investor_type"></a>
 
 
 
@@ -1806,6 +1830,18 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
 
                             </div>
+                            <div id="FoundersResponse.investor_type" class="classattr">
+                                <div class="attr variable">
+            <span class="name">investor_type</span><span class="annotation">: Literal[&#39;retail&#39;, &#39;qualified&#39;]</span>        =
+<span class="default_value">PydanticUndefined</span>
+
+
+    </div>
+    <a class="headerlink" href="#FoundersResponse.investor_type"></a>
+
+
+
+                            </div>
                             <div id="FoundersResponse.founders" class="classattr">
                                 <div class="attr variable">
             <span class="name">founders</span><span class="annotation">: list[<a href="#FounderOption">FounderOption</a>]</span>        =
@@ -2095,6 +2131,30 @@ __pydantic_private__: Values of private attributes set on the model instance.
 
     </div>
     <a class="headerlink" href="#PortfolioHeader.fund_scope"></a>
+
+
+
+                            </div>
+                            <div id="PortfolioHeader.investor_type" class="classattr">
+                                <div class="attr variable">
+            <span class="name">investor_type</span><span class="annotation">: Literal[&#39;retail&#39;, &#39;qualified&#39;]</span>        =
+<span class="default_value">&#39;retail&#39;</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioHeader.investor_type"></a>
+
+
+
+                            </div>
+                            <div id="PortfolioHeader.excluded_qualified_only" class="classattr">
+                                <div class="attr variable">
+            <span class="name">excluded_qualified_only</span><span class="annotation">: int</span>        =
+<span class="default_value">0</span>
+
+
+    </div>
+    <a class="headerlink" href="#PortfolioHeader.excluded_qualified_only"></a>
 
 
 
@@ -2988,7 +3048,7 @@ __pydantic_private__: Values of private attributes set on the model instance.
                     <div class="decorator decorator-app.get">@app.get(&#39;/api/founders&#39;, response_model=FoundersResponse)</div>
 
         <span class="def">def</span>
-        <span class="name">get_founders</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">universe</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'tefas'</span><span class="p">,</span> <span class="s1">'befas'</span><span class="p">]</span>,</span><span class="param">	<span class="n">fund_scope</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'open'</span><span class="p">,</span> <span class="s1">'all'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'open'</span></span><span class="return-annotation">) -> <span class="n"><a href="#FoundersResponse">FoundersResponse</a></span>:</span></span>
+        <span class="name">get_founders</span><span class="signature pdoc-code multiline">(<span class="param">	<span class="n">universe</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'tefas'</span><span class="p">,</span> <span class="s1">'befas'</span><span class="p">]</span>,</span><span class="param">	<span class="n">fund_scope</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'open'</span><span class="p">,</span> <span class="s1">'all'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'open'</span>,</span><span class="param">	<span class="n">investor_type</span><span class="p">:</span> <span class="n">Literal</span><span class="p">[</span><span class="s1">'retail'</span><span class="p">,</span> <span class="s1">'qualified'</span><span class="p">]</span> <span class="o">=</span> <span class="s1">'retail'</span></span><span class="return-annotation">) -> <span class="n"><a href="#FoundersResponse">FoundersResponse</a></span>:</span></span>
 
 
     </div>

@@ -322,21 +322,21 @@ describe('App', () => {
       fund_scope: 'all',
     });
     expect(globalThis.fetch).toHaveBeenCalledWith(
-      '/api/founders?universe=befas&fund_scope=all',
+      '/api/founders?universe=befas&fund_scope=all&investor_type=retail',
       expect.anything(),
     );
   });
 
   it('reloads founders and resets the selection when the fund scope changes', async () => {
     globalThis.fetch = vi.fn((url) => {
-      if (url === '/api/founders?universe=tefas&fund_scope=open') {
+      if (url === '/api/founders?universe=tefas&fund_scope=open&investor_type=retail') {
         return jsonResponse({
           universe: 'tefas',
           fund_scope: 'open',
           founders: [{ name: 'AK PORTFÖY YÖNETİMİ A.Ş.', fund_count: 2 }],
         });
       }
-      if (url === '/api/founders?universe=tefas&fund_scope=all') {
+      if (url === '/api/founders?universe=tefas&fund_scope=all&investor_type=retail') {
         return jsonResponse({
           universe: 'tefas',
           fund_scope: 'all',
@@ -365,9 +365,96 @@ describe('App', () => {
     expect(screen.getByLabelText('Founder (Kurucu)')).toHaveValue('');
   });
 
+  it('shows how many Serbest funds a retail run excluded', async () => {
+    globalThis.fetch = vi.fn((url) => {
+      if (url === '/api/generate') {
+        return jsonResponse({
+          ...responseBody,
+          header: {
+            ...responseBody.header,
+            investor_type: 'retail',
+            excluded_qualified_only: 386,
+          },
+        });
+      }
+      return jsonResponse(responseBody);
+    });
+    render(<App />);
+
+    expect(
+      await screen.findByText(/386 Serbest funds excluded/),
+    ).toBeInTheDocument();
+  });
+
+  it('marks a qualified run as Serbest-eligible', async () => {
+    globalThis.fetch = vi.fn((url) => {
+      if (url === '/api/generate') {
+        return jsonResponse({
+          ...responseBody,
+          header: {
+            ...responseBody.header,
+            investor_type: 'qualified',
+            excluded_qualified_only: 0,
+          },
+        });
+      }
+      return jsonResponse(responseBody);
+    });
+    render(<App />);
+
+    expect(await screen.findByText('Serbest funds eligible')).toBeInTheDocument();
+    expect(screen.queryByText(/Serbest funds? excluded/)).not.toBeInTheDocument();
+  });
+
+  it('sends the investor type and reloads founders for it', async () => {
+    globalThis.fetch = vi.fn((url) => {
+      if (url === '/api/founders?universe=tefas&fund_scope=open&investor_type=retail') {
+        return jsonResponse({
+          universe: 'tefas',
+          fund_scope: 'open',
+          investor_type: 'retail',
+          founders: [{ name: 'AK PORTFÖY YÖNETİMİ A.Ş.', fund_count: 2 }],
+        });
+      }
+      if (url === '/api/founders?universe=tefas&fund_scope=open&investor_type=qualified') {
+        return jsonResponse({
+          universe: 'tefas',
+          fund_scope: 'open',
+          investor_type: 'qualified',
+          founders: [{ name: 'AK PORTFÖY YÖNETİMİ A.Ş.', fund_count: 9 }],
+        });
+      }
+      return jsonResponse(responseBody);
+    });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('AAA');
+    const generateCalls = () =>
+      globalThis.fetch.mock.calls.filter(([url]) => url === '/api/generate');
+    expect(JSON.parse(generateCalls()[0][1].body).investor_type).toBe('retail');
+
+    await openPortfolioSettings(user);
+    await user.selectOptions(
+      screen.getByLabelText('Founder (Kurucu)'),
+      'AK PORTFÖY YÖNETİMİ A.Ş.',
+    );
+    await user.selectOptions(screen.getByLabelText('Investor type'), 'qualified');
+
+    expect(
+      await screen.findByRole('option', { name: 'AK PORTFÖY YÖNETİMİ A.Ş. (9)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Founder (Kurucu)')).toHaveValue('');
+
+    await user.click(screen.getByRole('button', { name: /apply/i }));
+    await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+    await waitFor(() => expect(generateCalls()).toHaveLength(2));
+    expect(JSON.parse(generateCalls()[1][1].body).investor_type).toBe('qualified');
+    expect(screen.getByText('Qualified investor')).toBeInTheDocument();
+  });
+
   it('loads universe-specific founders and resets the selection on universe change', async () => {
     globalThis.fetch = vi.fn((url) => {
-      if (url === '/api/founders?universe=tefas&fund_scope=open') {
+      if (url === '/api/founders?universe=tefas&fund_scope=open&investor_type=retail') {
         return jsonResponse({
           universe: 'tefas',
           founders: [
@@ -375,7 +462,7 @@ describe('App', () => {
           ],
         });
       }
-      if (url === '/api/founders?universe=befas&fund_scope=open') {
+      if (url === '/api/founders?universe=befas&fund_scope=open&investor_type=retail') {
         return jsonResponse({
           universe: 'befas',
           founders: [

@@ -67,6 +67,14 @@ def render_portfolio(
             f"Aday havuzu: {header['candidate_total']} → {header['candidate_kept']} "
             f"(NaN/vade filtreleri sonrası)"
         )
+    if header.get("investor_type") == "qualified":
+        console.print("Yatırımcı: nitelikli (Serbest fonlar dahil)")
+    elif header.get("excluded_qualified_only"):
+        console.print(
+            f"Yatırımcı: bireysel  •  {header['excluded_qualified_only']} Serbest fon "
+            f"(nitelikli yatırımcıya özel) hariç tutuldu; dahil etmek için "
+            f"--qualified-investor"
+        )
 
     llm_mode = bool(selection_meta and selection_meta.get("mode") == "llm")
     if llm_mode:

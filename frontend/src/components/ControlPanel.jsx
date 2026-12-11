@@ -2,6 +2,7 @@ import { Bot, Briefcase, Settings2, SlidersHorizontal } from 'lucide-react';
 import {
   DIVERSIFICATION_OPTIONS,
   HORIZON_OPTIONS,
+  INVESTOR_TYPE_OPTIONS,
   PRIORITY_OPTIONS,
   getDiversificationCap,
   getFundScopeLabel,
@@ -47,6 +48,10 @@ export default function ControlPanel({
           <div className="profile-item">
             <span>Universe</span>
             <strong>{getFundScopeLabel(config.universe, config.fund_scope)}</strong>
+          </div>
+          <div className="profile-item">
+            <span>Investor</span>
+            <strong>{getLabel(INVESTOR_TYPE_OPTIONS, config.investor_type)}</strong>
           </div>
           <div className="profile-item">
             <span>Target funds</span>

@@ -5,6 +5,7 @@ import {
   DEFAULT_CONFIG,
   DIVERSIFICATION_OPTIONS,
   HORIZON_OPTIONS,
+  INVESTOR_TYPE_OPTIONS,
   LLM_PROVIDER_OPTIONS,
   PRIORITY_OPTIONS,
   SELECTION_MODE_OPTIONS,
@@ -53,7 +54,8 @@ export default function PortfolioSettings({
   useEffect(() => {
     if (
       draftConfig.universe === config.universe &&
-      draftConfig.fund_scope === config.fund_scope
+      draftConfig.fund_scope === config.fund_scope &&
+      draftConfig.investor_type === config.investor_type
     ) {
       setFounderOptions(founders);
       setFounderError(null);
@@ -63,7 +65,7 @@ export default function PortfolioSettings({
     const controller = new AbortController();
     setFounderLoading(true);
     setFounderError(null);
-    getFounders(draftConfig.universe, draftConfig.fund_scope, {
+    getFounders(draftConfig.universe, draftConfig.fund_scope, draftConfig.investor_type, {
       signal: controller.signal,
     })
       .then(setFounderOptions)
@@ -82,8 +84,10 @@ export default function PortfolioSettings({
     return () => controller.abort();
   }, [
     config.fund_scope,
+    config.investor_type,
     config.universe,
     draftConfig.fund_scope,
+    draftConfig.investor_type,
     draftConfig.universe,
     founders,
   ]);
@@ -100,7 +104,7 @@ export default function PortfolioSettings({
             : value;
 
     setDraftConfig((previous) => {
-      if (name === 'universe' || name === 'fund_scope') {
+      if (name === 'universe' || name === 'fund_scope' || name === 'investor_type') {
         return { ...previous, [name]: nextValue, founder: null };
       }
       return { ...previous, [name]: nextValue };
@@ -181,8 +185,9 @@ export default function PortfolioSettings({
               <div>
                 <h3 id="settings-scope-title">Scope</h3>
                 <p>
-                  Choose the fund universe, which of its funds are eligible, and an
-                  optional portfolio manager.
+                  Choose the fund universe, which of its funds are eligible, who is
+                  investing, and an optional portfolio manager. Serbest funds are sold
+                  only to qualified investors.
                 </p>
               </div>
             </div>
@@ -200,6 +205,13 @@ export default function PortfolioSettings({
                 value={draftConfig.fund_scope}
                 onChange={handleChange}
                 options={getFundScopeOptions(draftConfig.universe)}
+              />
+              <SelectField
+                label="Investor type"
+                name="investor_type"
+                value={draftConfig.investor_type}
+                onChange={handleChange}
+                options={INVESTOR_TYPE_OPTIONS}
               />
               <SelectField
                 label="Founder (Kurucu)"

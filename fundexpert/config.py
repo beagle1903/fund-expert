@@ -50,6 +50,9 @@ DEFAULT_MAX_PER_SECTOR: int = 2
 
 DiversificationMode = Literal["strict", "balanced", "relaxed"]
 FundScope = Literal["open", "all"]
+# "retail" drops qualified-investor-only (Serbest) funds before scoring.
+InvestorType = Literal["retail", "qualified"]
+DEFAULT_INVESTOR_TYPE: InvestorType = "retail"
 
 # Each universe's fixed scope before fund_scope existed. Callers that do not
 # choose a scope stay on it, and it is all a bundle without open codes can serve.

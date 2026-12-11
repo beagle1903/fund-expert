@@ -213,6 +213,57 @@ def test_main_passes_diversification_mode_and_optional_overrides(monkeypatch):
     assert captured[0].diversification_mode == "relaxed"
     assert captured[0].max_per_type is None
     assert captured[0].max_per_sector == 6
+    assert captured[0].investor_type == "retail"
+
+
+def test_main_qualified_investor_flag_opts_into_serbest_funds(monkeypatch):
+    captured = []
+    answers = {
+        "universe": "tefas",
+        "risk_level": "medium",
+        "horizon": "medium",
+        "volume_priority": "medium",
+        "fee_priority": "medium",
+        "momentum_priority": "medium",
+        "n": 3,
+    }
+    monkeypatch.setattr("sys.argv", ["fundexpert", "--qualified-investor"])
+    monkeypatch.setattr("fundexpert.cli.prompt_user", lambda *_args, **_kwargs: answers)
+    monkeypatch.setattr("fundexpert.cli.save_last_run_state", lambda _: None)
+    monkeypatch.setattr("fundexpert.cli.load_candidates_for_universe", lambda *args: object())
+
+    def fake_run_pipeline(candidates, config):
+        captured.append(config)
+        return PipelineResult(
+            weighted=pd.DataFrame({"fon_kodu": ["AAA"]}),
+            header={"warning": None},
+            hits_for_render={},
+            news_meta={"enabled": False},
+        )
+
+    monkeypatch.setattr("fundexpert.cli.run_pipeline", fake_run_pipeline)
+    monkeypatch.setattr("fundexpert.cli.save_run", lambda *args, **kwargs: None)
+    monkeypatch.setattr("fundexpert.cli.render_portfolio", lambda *args, **kwargs: None)
+
+    assert main() == 0
+    assert captured[0].investor_type == "qualified"
+
+
+def test_founder_prompt_hides_founders_with_only_serbest_funds(monkeypatch):
+    offered = {}
+    candidates = _founder_candidates()
+    candidates.loc[candidates["fon_kodu"] == "AAA", "umbrella_type"] = "Serbest Şemsiye Fonu"
+
+    def fake_prompt(_last, founders_for):
+        offered["tefas"] = founders_for("tefas")
+        return None
+
+    monkeypatch.setattr("sys.argv", ["fundexpert"])
+    monkeypatch.setattr("fundexpert.cli.prompt_user", fake_prompt)
+    monkeypatch.setattr("fundexpert.cli.load_candidates_for_universe", lambda *args: candidates)
+
+    assert main() == 130
+    assert offered["tefas"] == [_PRESENT_FOUNDERS[0]]
 
 
 @pytest.mark.parametrize(
@@ -674,6 +725,8 @@ def _founder_candidates():
         {
             "fon_kodu": ["AAA", "BBB", "CCC"],
             "universe": ["tefas"] * 3,
+            "fon_adi": ["A FONU", "B FONU", "C FONU"],
+            "umbrella_type": ["Hisse Senedi Şemsiye Fonu"] * 3,
             # Deliberately not in catalogue order; one fund has no founder.
             "kurucu": [_PRESENT_FOUNDERS[1], _PRESENT_FOUNDERS[0], None],
         }
