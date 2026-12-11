@@ -1,20 +1,21 @@
-from pathlib import Path
-
 import pytest
 
 from fundexpert.config import DATA_ROOT
-
-LIVE_BUNDLE_FILES = ("getiri.csv", "buyukluk.csv", "yonetim ucreti.csv")
+from fundexpert.data.bundle import BundleValidationError, resolve_active_bundle
 
 
 def live_bundle_present(universe: str) -> bool:
-    root = Path(DATA_ROOT) / universe
-    return all((root / name).is_file() for name in LIVE_BUNDLE_FILES)
+    """True when the universe has an active versioned bundle or valid legacy flat files."""
+    try:
+        resolve_active_bundle(universe, DATA_ROOT)
+    except BundleValidationError:
+        return False
+    return True
 
 
 LIVE_DATA_AVAILABLE = live_bundle_present("tefas") and live_bundle_present("befas")
 
 requires_live_data = pytest.mark.skipif(
     not LIVE_DATA_AVAILABLE,
-    reason="Live TEFAS/BEFAS CSVs are not in this checkout",
+    reason="No valid TEFAS/BEFAS data bundle (versioned or legacy) in DATA_ROOT",
 )

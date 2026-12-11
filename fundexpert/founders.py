@@ -23,9 +23,11 @@ FOUNDER_NAMES: dict[str, tuple[str, ...]] = {
         "AURA PORTFÖY YÖNETİMİ A.Ş.",
         "AZİMUT PORTFÖY YÖNETİMİ A.Ş.",
         "A1 CAPİTAL PORTFÖY YÖNETİMİ A.Ş.",
+        "BTCTURK PORTFÖY YÖNETİMİ A.Ş.",
         "BULLS PORTFÖY YÖNETİMİ ANONİM ŞİRKETİ",
         "BV PORTFÖY YÖNETİMİ A.Ş.",
         "DENİZ PORTFÖY YÖNETİMİ A.Ş",
+        "DESTEK PORTFÖY YÖNETİMİ A.Ş.",
         "EMAA BLUE PORTFÖY YÖNETİMİ ANONİM ŞİRKETİ",
         "EMLAK KATILIM PORTFÖY YÖNETİMİ A.Ş.",
         "FİBA PORTFÖY YÖNETİMİ A.Ş.",
@@ -137,6 +139,10 @@ def _prefix_map(universe: str) -> tuple[tuple[str, str], ...]:
         )
     else:
         entries = [(_match_key(founder), founder) for founder in FOUNDER_NAMES[universe]]
+        entries.append(
+            # AVJ is exported with the company words reversed.
+            ("AGESA EMEKLILIK VE HAYAT A S", "AGESA HAYAT VE EMEKLİLİK A.Ş.")
+        )
     return tuple(sorted(entries, key=lambda item: len(item[0]), reverse=True))
 
 

@@ -28,6 +28,21 @@ from tests.live_data import requires_live_data
             "AZİMUT PORTFÖY YÖNETİMİ A.Ş.",
         ),
         (
+            "tefas",
+            "BTCTURK PORTFÖY PARA PİYASASI (TL) FONU",
+            "BTCTURK PORTFÖY YÖNETİMİ A.Ş.",
+        ),
+        (
+            "tefas",
+            "DESTEK PORTFÖY HİSSE SENEDİ FONU (HİSSE SENEDİ YOĞUN FON)",
+            "DESTEK PORTFÖY YÖNETİMİ A.Ş.",
+        ),
+        (
+            "befas",
+            "AGESA EMEKLİLİK VE HAYAT A.Ş. BAŞLANGIÇ KATILIM EMEKLİLİK YATIRIM FONU",
+            "AGESA HAYAT VE EMEKLİLİK A.Ş.",
+        ),
+        (
             "befas",
             "ANADOLU HAYAT EMEKLİLİK A.Ş.S&P 500 YABANCI BYF FON SEPETİ",
             "ANADOLU HAYAT EMEKLİLİK A.Ş.",
