@@ -23,9 +23,11 @@ from fundexpert.build_profile import (
 )
 from fundexpert.config import (
     DATA_ROOT,
+    DEFAULT_INVESTOR_TYPE,
     HISTORY_DIR,
     DiversificationMode,
     FundScope,
+    InvestorType,
     LLMConfig,
     LLMProvider,
     SelectionMode,
@@ -44,6 +46,7 @@ from fundexpert.data.refresh import (
     DataRefreshResult,
     refresh_universe,
 )
+from fundexpert.eligibility import filter_by_investor_type
 from fundexpert.founders import available_founders
 from fundexpert.fund_scope import FundScopeUnavailableError, filter_by_fund_scope
 from fundexpert.history.store import save_run
@@ -68,6 +71,7 @@ class GenerateRequest(BaseModel):
 
     universe: Universe
     fund_scope: FundScope = "open"
+    investor_type: InvestorType = DEFAULT_INVESTOR_TYPE
     risk_level: Priority = "medium"
     horizon: Horizon = "medium"
     volume_priority: Priority = "medium"
@@ -158,6 +162,7 @@ class FounderOption(BaseModel):
 class FoundersResponse(BaseModel):
     universe: Universe
     fund_scope: FundScope
+    investor_type: InvestorType
     founders: list[FounderOption]
 
 
@@ -209,6 +214,9 @@ class PortfolioHeader(BaseModel):
     timestamp: datetime
     universe: Universe
     fund_scope: FundScope
+    investor_type: InvestorType = DEFAULT_INVESTOR_TYPE
+    # Qualified-investor-only (Serbest) funds the investor type removed.
+    excluded_qualified_only: int = 0
     candidate_total: int
     candidate_after_founder: int
     candidate_kept: int
@@ -377,9 +385,11 @@ def _scoped_candidates(
     candidates: pd.DataFrame,
     fund_scope: FundScope,
     universe: Universe,
+    investor_type: InvestorType,
 ) -> pd.DataFrame:
+    """Return the funds a run with this scope and investor type may pick from."""
     try:
-        return filter_by_fund_scope(candidates, fund_scope, universe)
+        scoped = filter_by_fund_scope(candidates, fund_scope, universe)
     except FundScopeUnavailableError as exc:
         raise HTTPException(
             status_code=503,
@@ -391,6 +401,8 @@ def _scoped_candidates(
                 ),
             },
         ) from exc
+    eligible, _ = filter_by_investor_type(scoped, investor_type)
+    return eligible
 
 
 def _safe_number(value: Any) -> float:
@@ -495,7 +507,11 @@ def refresh_data(req: DataRefreshRequest) -> DataRefreshResponse:
 
 
 @app.get("/api/founders", response_model=FoundersResponse)
-def get_founders(universe: Universe, fund_scope: FundScope = "open") -> FoundersResponse:
+def get_founders(
+    universe: Universe,
+    fund_scope: FundScope = "open",
+    investor_type: InvestorType = DEFAULT_INVESTOR_TYPE,
+) -> FoundersResponse:
     try:
         candidates, _ = get_cached_candidates(universe)
     except DataUnavailableError as exc:
@@ -506,10 +522,11 @@ def get_founders(universe: Universe, fund_scope: FundScope = "open") -> Founders
                 "message": f"Data for {universe.upper()} is unavailable or invalid.",
             },
         ) from exc
-    scoped = _scoped_candidates(candidates, fund_scope, universe)
+    scoped = _scoped_candidates(candidates, fund_scope, universe, investor_type)
     return FoundersResponse(
         universe=universe,
         fund_scope=fund_scope,
+        investor_type=investor_type,
         founders=[
             FounderOption.model_validate(founder)
             for founder in available_founders(scoped)
@@ -620,7 +637,9 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
             },
         ) from exc
 
-    scoped = _scoped_candidates(candidates, req.fund_scope, req.universe)
+    scoped = _scoped_candidates(
+        candidates, req.fund_scope, req.universe, req.investor_type
+    )
 
     if req.founder is not None:
         valid_founders = {
@@ -633,7 +652,7 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
                     "code": "INVALID_FOUNDER",
                     "message": (
                         f"Founder is not available in the active "
-                        f"{req.universe.upper()} data for this fund scope."
+                        f"{req.universe.upper()} data for this fund scope and investor type."
                     ),
                 },
             )
@@ -641,6 +660,7 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
     config = PipelineConfig(
         universe=req.universe,
         fund_scope=req.fund_scope,
+        investor_type=req.investor_type,
         risk_level=req.risk_level,
         horizon=req.horizon,
         volume_priority=req.volume_priority,

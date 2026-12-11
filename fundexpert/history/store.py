@@ -80,6 +80,7 @@ def _write_run(
     }
     for key in (
         "fund_scope",
+        "investor_type",
         "founder",
         "momentum_priority",
         "max_per_type",

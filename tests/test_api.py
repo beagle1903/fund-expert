@@ -746,3 +746,61 @@ def test_generate_rejects_unknown_fund_scope(client):
     )
 
     assert response.status_code == 422
+
+
+def _with_serbest_fund(monkeypatch, universe, founders=None):
+    candidates, manifest = api.get_cached_candidates(universe)
+    candidates = candidates.copy()
+    candidates["umbrella_type"] = candidates["umbrella_type"].astype(str)
+    candidates.loc[candidates["fon_kodu"] == "AAA", "umbrella_type"] = "Serbest Şemsiye Fonu"
+    if founders is not None:
+        candidates["kurucu"] = founders
+    monkeypatch.setattr(
+        api, "get_cached_candidates", lambda requested: (candidates, manifest)
+    )
+
+
+def test_generate_drops_serbest_funds_for_retail_by_default(client, monkeypatch):
+    _with_serbest_fund(monkeypatch, "tefas")
+
+    retail = client.post("/api/generate", json={"universe": "tefas", "n": 3})
+    qualified = client.post(
+        "/api/generate",
+        json={"universe": "tefas", "investor_type": "qualified", "n": 3},
+    )
+
+    assert retail.status_code == 200
+    assert retail.json()["header"]["investor_type"] == "retail"
+    assert retail.json()["header"]["excluded_qualified_only"] == 1
+    assert "AAA" not in {fund["fon_kodu"] for fund in retail.json()["weighted"]}
+    assert qualified.status_code == 200
+    assert qualified.json()["header"]["investor_type"] == "qualified"
+    assert qualified.json()["header"]["excluded_qualified_only"] == 0
+    assert "AAA" in {fund["fon_kodu"] for fund in qualified.json()["weighted"]}
+    assert load_last_run("tefas", history_dir=api.HISTORY_DIR)["investor_type"] == "qualified"
+
+
+def test_founders_follow_the_investor_type(client, monkeypatch):
+    ak = "AK PORTFÖY YÖNETİMİ A.Ş."
+    ata = "ATA PORTFÖY YÖNETİMİ A.Ş."
+    _with_serbest_fund(monkeypatch, "tefas", [ata, ak, ak])
+
+    retail = client.get("/api/founders?universe=tefas")
+    qualified = client.get("/api/founders?universe=tefas&investor_type=qualified")
+    serbest_only_founder = client.post(
+        "/api/generate", json={"universe": "tefas", "founder": ata, "n": 1}
+    )
+
+    assert retail.json()["investor_type"] == "retail"
+    assert retail.json()["founders"] == [{"name": ak, "fund_count": 2}]
+    assert {founder["name"] for founder in qualified.json()["founders"]} == {ak, ata}
+    assert serbest_only_founder.status_code == 422
+    assert serbest_only_founder.json()["detail"]["code"] == "INVALID_FOUNDER"
+
+
+def test_generate_rejects_unknown_investor_type(client):
+    response = client.post(
+        "/api/generate", json={"universe": "tefas", "investor_type": "pro"}
+    )
+
+    assert response.status_code == 422

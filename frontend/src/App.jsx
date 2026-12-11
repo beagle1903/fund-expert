@@ -58,7 +58,9 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     setFounders([]);
-    getFounders(config.universe, config.fund_scope, { signal: controller.signal })
+    getFounders(config.universe, config.fund_scope, config.investor_type, {
+      signal: controller.signal,
+    })
       .then(setFounders)
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') {
@@ -67,7 +69,7 @@ export default function App() {
       });
     return () => controller.abort();
     // A refresh can replace the bundle, so re-read founders with each new snapshot.
-  }, [config.universe, config.fund_scope, snapshotId]);
+  }, [config.universe, config.fund_scope, config.investor_type, snapshotId]);
 
   const handleGenerate = (event) => {
     event.preventDefault();
