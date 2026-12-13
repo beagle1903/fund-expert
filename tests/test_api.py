@@ -2,6 +2,7 @@ import shutil
 import json
 from pathlib import Path
 
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -75,10 +76,17 @@ def test_generate_returns_projected_contract_and_snapshot(client):
         "display_weight_pct",
         "score",
         "risk",
+        "horizon_return_pct",
+        "management_fee_pct",
+        "aum_try",
         "breakdown",
         "reason",
     }
     assert all(item["reason"] is None for item in body["weighted"])
+    alpha = next(item for item in body["weighted"] if item["fon_kodu"] == "AAA")
+    assert alpha["horizon_return_pct"] == pytest.approx((16.20 + 40.20) / 2)
+    assert alpha["management_fee_pct"] == pytest.approx(1.5)
+    assert alpha["aum_try"] == pytest.approx(34848271.36)
     assert body["selection"]["mode"] == "quant"
     assert body["header"]["selection_mode"] == "quant"
     breakdown = body["weighted"][0]["breakdown"]
@@ -105,6 +113,34 @@ def test_generate_returns_projected_contract_and_snapshot(client):
     assert body["header"]["candidate_total"] == 3
     assert body["header"]["candidate_after_founder"] == 3
     assert body["header"]["founder"] is None
+
+
+def test_project_portfolio_maps_missing_raw_figures_to_null():
+    row = {
+        "fon_kodu": "AAA",
+        "fon_adi": "ALPHA FON",
+        "strategy": "mixed",
+        "sector": "diversified",
+        "display_weight_pct": 100,
+        "score": 0.5,
+        "risk": float("nan"),
+        "R": 12.5,
+        "applied_management_fee_pct": float("inf"),
+        "aum_last": float("nan"),
+        "return_contrib": 0.3,
+        "volume_contrib": 0.1,
+        "fee_contrib": 0.1,
+        "momentum_contrib": 0.0,
+        "risk_penalty": 0.0,
+        "news_penalty": 0.0,
+    }
+
+    (fund,) = api._project_portfolio(pd.DataFrame([row]))
+
+    assert fund.horizon_return_pct == 12.5
+    assert fund.management_fee_pct is None
+    assert fund.aum_try is None
+    assert fund.risk is None
 
 
 def test_generate_refreshes_selected_universe_when_requested(client, monkeypatch):

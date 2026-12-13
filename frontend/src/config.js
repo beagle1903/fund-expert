@@ -28,10 +28,12 @@ export const INVESTOR_TYPE_OPTIONS = [
   { value: 'qualified', label: 'Qualified investor' },
 ];
 
+// `periods` names the return columns each horizon averages; keep it in step
+// with `horizon_buckets` in fundexpert/config.py.
 export const HORIZON_OPTIONS = [
-  { value: 'short', label: 'Short' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'long', label: 'Long' },
+  { value: 'short', label: 'Short', periods: '1M & 3M' },
+  { value: 'medium', label: 'Medium', periods: '6M & 1Y' },
+  { value: 'long', label: 'Long', periods: '3Y & 5Y' },
 ];
 
 export const SELECTION_MODE_OPTIONS = [

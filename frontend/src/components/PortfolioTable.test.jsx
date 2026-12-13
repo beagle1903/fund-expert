@@ -13,6 +13,9 @@ const weighted = [
     display_weight_pct: 100,
     score: 0.55,
     risk: 4,
+    horizon_return_pct: 28.2,
+    management_fee_pct: 1.5,
+    aum_try: 34848271.36,
     breakdown: {
       return_contrib: 0.4,
       volume_contrib: 0.2,
@@ -26,6 +29,7 @@ const weighted = [
 
 const header = {
   founder: null,
+  horizon: 'medium',
   warning: null,
 };
 
@@ -87,5 +91,67 @@ describe('PortfolioTable', () => {
       />,
     );
     expect(screen.queryByText(/quant shortlist/)).not.toBeInTheDocument();
+  });
+
+  it('shows the raw return, fee, and fund size next to the breakdown', async () => {
+    const user = userEvent.setup();
+    render(
+      <PortfolioTable header={header} hitsForRender={{}} weighted={weighted} />,
+    );
+
+    expect(screen.queryByText('Avg return (6M & 1Y)')).not.toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole('button', { name: /show score breakdown for AAA/i }),
+    );
+
+    expect(screen.getByText('Score contributions')).toBeInTheDocument();
+    expect(screen.getByText('Fund figures')).toBeInTheDocument();
+    expect(screen.getByText('Avg return (6M & 1Y)').nextSibling).toHaveTextContent(
+      '28.20%',
+    );
+    expect(screen.getByText(/not annualized/)).toBeInTheDocument();
+    expect(screen.getByText('Management fee').nextSibling).toHaveTextContent('1.50%');
+    const size = screen.getByText('Fund size').nextSibling;
+    expect(size).toHaveTextContent('TRY 34.8M');
+    expect(size).toHaveAttribute('title', 'TRY 34,848,271');
+  });
+
+  it('renders a dash for each missing figure', async () => {
+    const user = userEvent.setup();
+    const missing = {
+      ...weighted[0],
+      horizon_return_pct: null,
+      management_fee_pct: undefined,
+      aum_try: null,
+    };
+    render(
+      <PortfolioTable header={header} hitsForRender={{}} weighted={[missing]} />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /show score breakdown for AAA/i }),
+    );
+
+    for (const label of ['Avg return (6M & 1Y)', 'Management fee', 'Fund size']) {
+      expect(screen.getByText(label).nextSibling).toHaveTextContent(/^—$/);
+    }
+  });
+
+  it('labels a negative return with a minus sign and no horizon periods', async () => {
+    const user = userEvent.setup();
+    render(
+      <PortfolioTable
+        header={{ ...header, horizon: undefined }}
+        hitsForRender={{}}
+        weighted={[{ ...weighted[0], horizon_return_pct: -3.456 }]}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: /show score breakdown for AAA/i }),
+    );
+
+    expect(screen.getByText('Avg return').nextSibling).toHaveTextContent('−3.46%');
   });
 });

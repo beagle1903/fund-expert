@@ -1,6 +1,8 @@
 import { Fragment, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
+import { HORIZON_OPTIONS } from '../config.js';
+
 const SIGNALS = [
   { key: 'return_contrib', label: 'Return', signed: false },
   { key: 'volume_contrib', label: 'Size', signed: false },
@@ -16,6 +18,64 @@ function formatSignal(value, signed) {
     return magnitude;
   }
   return value === 0 ? magnitude : `−${magnitude}`;
+}
+
+const MISSING = '—';
+
+const compactTry = new Intl.NumberFormat('en-US', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+});
+const fullTry = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+function isNumber(value) {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function formatPercent(value) {
+  if (!isNumber(value)) {
+    return MISSING;
+  }
+  const text = `${Math.abs(value).toFixed(2)}%`;
+  return value < 0 ? `−${text}` : text;
+}
+
+function FundFigures({ fund, horizon }) {
+  const periods = HORIZON_OPTIONS.find((option) => option.value === horizon)?.periods;
+  const figures = [
+    {
+      key: 'horizon_return_pct',
+      label: periods ? `Avg return (${periods})` : 'Avg return',
+      value: formatPercent(fund.horizon_return_pct),
+    },
+    {
+      key: 'management_fee_pct',
+      label: 'Management fee',
+      value: formatPercent(fund.management_fee_pct),
+    },
+    {
+      key: 'aum_try',
+      label: 'Fund size',
+      value: isNumber(fund.aum_try) ? `TRY ${compactTry.format(fund.aum_try)}` : MISSING,
+      title: isNumber(fund.aum_try) ? `TRY ${fullTry.format(fund.aum_try)}` : undefined,
+    },
+  ];
+  return (
+    <>
+      <p className="score-breakdown-heading">Fund figures</p>
+      <dl className="score-breakdown" aria-label="Fund figures">
+        {figures.map((figure) => (
+          <div key={figure.key}>
+            <dt>{figure.label}</dt>
+            <dd title={figure.title}>{figure.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="score-breakdown-note">
+        Avg return is the mean of the period returns, not annualized.
+      </p>
+    </>
+  );
 }
 
 function SelectionNote({ selection }) {
@@ -119,7 +179,8 @@ export default function PortfolioTable({ header, hitsForRender, selection, weigh
                   {isOpen && fund.breakdown && (
                     <tr className="score-breakdown-row">
                       <td colSpan={6}>
-                        <dl className="score-breakdown">
+                        <p className="score-breakdown-heading">Score contributions</p>
+                        <dl className="score-breakdown" aria-label="Score contributions">
                           {SIGNALS.map((signal) => (
                             <div key={signal.key}>
                               <dt>{signal.label}</dt>
@@ -132,6 +193,7 @@ export default function PortfolioTable({ header, hitsForRender, selection, weigh
                             </div>
                           ))}
                         </dl>
+                        <FundFigures fund={fund} horizon={header.horizon} />
                       </td>
                     </tr>
                   )}
