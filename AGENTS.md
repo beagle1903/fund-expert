@@ -25,7 +25,7 @@ The numbered files, `implementation-plan.md`, and `docs/superpowers/` are histor
 
 - Prefer the smallest change that meets the issue. Do not widen the scope.
 - Work on a branch off `main`, never on `main`; reference the issue when there is one.
-- Commit, push, and open a pull request only when the user asks. GitHub Actions runs `./scripts/check.ps1` on every pull request and on `main`.
+- When the task is done and `./scripts/check.ps1` passes, commit, push, and open a ready-for-review pull request against `main` without waiting to be asked, unless the user says not to. GitHub Actions runs `./scripts/check.ps1` on every pull request and on `main`.
 - The coordinating agent owns issues, branches, commits, and pull requests. Subagents do not commit.
 - After a feature: run `vulture fundexpert --min-confidence 80` and remove the dead code it finds, run `./scripts/refresh-docs.ps1`, and update this file or `docs/conventions.md` if the architecture changed.
 
