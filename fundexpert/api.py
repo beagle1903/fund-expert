@@ -108,6 +108,9 @@ class PortfolioFund(BaseModel):
     display_weight_pct: int
     score: float
     risk: int | None
+    horizon_return_pct: float | None
+    management_fee_pct: float | None
+    aum_try: float | None
     breakdown: ScoreBreakdown
     reason: str | None = None
 
@@ -412,6 +415,13 @@ def _safe_number(value: Any) -> float:
     return numeric
 
 
+def _optional_number(value: Any) -> float | None:
+    if value is None or pd.isna(value):
+        return None
+    numeric = float(value)
+    return numeric if math.isfinite(numeric) else None
+
+
 def _project_portfolio(weighted: pd.DataFrame) -> list[PortfolioFund]:
     projected: list[PortfolioFund] = []
     has_reasons = "llm_reason" in weighted.columns
@@ -426,6 +436,9 @@ def _project_portfolio(weighted: pd.DataFrame) -> list[PortfolioFund]:
                 display_weight_pct=int(row["display_weight_pct"]),
                 score=_safe_number(row["score"]),
                 risk=risk,
+                horizon_return_pct=_optional_number(row.get("R")),
+                management_fee_pct=_optional_number(row.get("applied_management_fee_pct")),
+                aum_try=_optional_number(row.get("aum_last")),
                 breakdown=ScoreBreakdown(
                     return_contrib=_safe_number(row["return_contrib"]),
                     volume_contrib=_safe_number(row["volume_contrib"]),

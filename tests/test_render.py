@@ -253,3 +253,16 @@ def test_render_both_footers_when_survivors_and_displaced(capsys):
     assert "Habere takılıp portföyden düşen fonlar" in out
     # Order: A precedes B
     assert out.index("portföyde kaldı") < out.index("portföyden düşen")
+
+
+def test_render_lists_raw_figures_per_pick_with_dash_for_missing(capsys):
+    selected = _selected().assign(
+        R=[12.3456, float("inf")],
+        applied_management_fee_pct=[1.95, 2.2],
+        aum_last=[1234567890.4, None],
+    )
+    render_portfolio(selected, _header(), news=None)
+    out = capsys.readouterr().out
+    assert "Fon verileri" in out
+    assert "AAA  Ort. getiri %12,35  •  Ücret %1,95  •  Büyüklük 1.234.567.890 TL" in out
+    assert "BBB  Ort. getiri -  •  Ücret %2,20  •  Büyüklük -" in out

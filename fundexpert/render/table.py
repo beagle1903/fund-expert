@@ -1,5 +1,6 @@
 """Render the selected portfolio as a rich table on stdout."""
 
+import math
 from typing import Any
 
 import pandas as pd
@@ -18,6 +19,25 @@ def _format_contributions(row: pd.Series) -> str:
         f"{row['momentum_contrib']:.2f}/"
         f"−{row['risk_penalty']:.2f}/"
         f"−{row['news_penalty']:.2f}"
+    )
+
+
+def _tr_number(value: Any, decimals: int) -> str | None:
+    """Format with Turkish separators (1.234,56); None for a missing value."""
+    if value is None or pd.isna(value) or not math.isfinite(float(value)):
+        return None
+    text = f"{float(value):,.{decimals}f}"
+    return text.replace(",", "\0").replace(".", ",").replace("\0", ".")
+
+
+def _format_figures(row: pd.Series) -> str:
+    ret = _tr_number(row.get("R"), 2)
+    fee = _tr_number(row.get("applied_management_fee_pct"), 2)
+    aum = _tr_number(row.get("aum_last"), 0)
+    return (
+        f"Ort. getiri {'%' + ret if ret else '-'}  •  "
+        f"Ücret {'%' + fee if fee else '-'}  •  "
+        f"Büyüklük {aum + ' TL' if aum else '-'}"
     )
 
 
@@ -154,6 +174,11 @@ def render_portfolio(
             console.print(
                 f"  {escape(str(r['fon_kodu']))}  {_format_contributions(r)}"
             )
+        console.print(
+            "\n[bold]Fon verileri[/bold]  (vade dönemlerinin ortalama getirisi / yönetim ücreti / fon büyüklüğü)"
+        )
+        for _, r in selected.iterrows():
+            console.print(f"  {escape(str(r['fon_kodu']))}  {_format_figures(r)}")
 
     if llm_mode and "llm_reason" in selected.columns:
         console.print("\n[bold]LLM gerekçeleri[/bold]")
