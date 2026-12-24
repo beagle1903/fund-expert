@@ -25,7 +25,6 @@ dev = [
     "hypothesis[pandas]>=6.165.0",
     "httpx2>=2.9,<3",
     "pdoc>=16,<17",
-    "pip-tools>=7.5,<8",
     "pytest>=8.0,<9.2.0",
     "pytest-cov>=7,<8",
     "vulture>=2.11",
