@@ -17,7 +17,7 @@ and web UI copy are English. Windows/PowerShell is the main dev environment.
 1. This file.
 2. `docs/conventions.md`: commands, pipeline, code conventions, gotchas. Read it before changing code.
 3. `README.md`: setup, data, API, operation.
-4. The source and tests for exact behavior; generated API docs under `docs/fundexpert/`.
+4. The source and tests for exact behavior. API docs are not tracked; `./scripts/refresh-docs.ps1` builds them on demand.
 
 The numbered files, `implementation-plan.md`, and `docs/superpowers/` are history, not requirements.
 
@@ -27,7 +27,7 @@ The numbered files, `implementation-plan.md`, and `docs/superpowers/` are histor
 - Work on a branch off `main`, never on `main`; reference the issue when there is one.
 - When the task is done and `./scripts/check.ps1` passes, commit, push, and open a ready-for-review pull request against `main` without waiting to be asked, unless the user says not to. GitHub Actions runs `./scripts/check.ps1` on every pull request and on `main`.
 - The coordinating agent owns issues, branches, commits, and pull requests. Subagents do not commit.
-- After a feature: run `vulture fundexpert --min-confidence 80` and remove the dead code it finds, run `./scripts/refresh-docs.ps1`, and update this file or `docs/conventions.md` if the architecture changed.
+- After a feature: run `vulture fundexpert --min-confidence 80` and remove the dead code it finds, and update this file or `docs/conventions.md` if the architecture changed.
 
 ## Tests and data
 

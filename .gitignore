@@ -28,6 +28,12 @@ Thumbs.db
 # Anchor to repo root so it doesn't match fundexpert/data/ package
 /data/
 
+# Generated API docs (pdoc); build on demand with scripts/refresh-docs.ps1
+/docs/fundexpert/
+/docs/fundexpert.html
+/docs/index.html
+/docs/search.js
+
 # Misc
 *.tmp
 .coverage

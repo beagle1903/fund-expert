@@ -40,8 +40,10 @@ npm --prefix frontend run build
 .venv\Scripts\python.exe -m uvicorn fundexpert.api:app --reload
 npm --prefix frontend run dev
 
-# Dead code and generated API docs
+# Dead code
 .venv\Scripts\python.exe -m vulture fundexpert --min-confidence 80
+
+# API docs, on demand: pdoc output under docs/ (open docs/index.html); gitignored, never commit it
 .\scripts\refresh-docs.ps1
 ```
 
