@@ -191,11 +191,13 @@ The same script is the GitHub Actions check on pull requests and `main`. Live
 TEFAS/BEFAS CSV smoke tests skip in CI because `/data/` is not in the public
 repository.
 
-To refresh generated API documentation:
+API documentation is not tracked in git. To build it on demand:
 
 ```powershell
 .\scripts\refresh-docs.ps1
 ```
+
+Then open `docs/index.html`.
 
 Historical design documents under `docs/01-*.md` through
 `docs/implementation-plan.md` describe the original pre-implementation design
