@@ -27,8 +27,7 @@ python -m venv .venv
 npm --prefix frontend install
 ```
 
-`pyproject.toml` is the dependency source of truth. `requirements.txt` is a
-compiled development lock generated from `requirements.in`.
+`pyproject.toml` is the dependency source of truth.
 
 ## Data
 
