@@ -38,10 +38,13 @@ $Npm = Get-Npm
 
 Push-Location $RepoRoot
 try {
+    & $Python -m ruff check fundexpert tests
+    Assert-LastExitCode "Python lint"
+
     & $Python -m pytest tests/
     Assert-LastExitCode "Python tests"
 
-    & $Npm --prefix frontend test
+    & $Npm --prefix frontend run test:coverage
     Assert-LastExitCode "Frontend tests"
 
     & $Npm --prefix frontend run lint

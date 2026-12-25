@@ -1,10 +1,12 @@
 import json
+import os
 import shutil
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
+from fundexpert.data import bundle as bundle_module
 from fundexpert.data.loader import OPEN_CODES_FILENAME
 from fundexpert.data.bundle import (
     BUNDLE_FILENAMES,
@@ -231,3 +233,82 @@ def test_validate_bundle_rejects_invalid_open_codes(
 
     with pytest.raises(BundleValidationError, match=message):
         validate_bundle(bundle_dir, "tefas")
+
+
+def _publish_first_then_stage_second(fixtures_dir: Path, tmp_path: Path) -> tuple[str, Path]:
+    """Activate one bundle and return its ID plus a different staged candidate."""
+    first = publish_bundle(
+        _copy_bundle(fixtures_dir, tmp_path / "first"), "tefas", tmp_path / "data"
+    )
+    second = _copy_bundle(fixtures_dir, tmp_path / "second")
+    _replace(second / "getiri.csv", "ALPHA", "ALTERED")
+    return first.bundle_id, second
+
+
+def _assert_publish_recovers(
+    tmp_path: Path, monkeypatch, first_id: str, staged: Path, bundles_after_failure: set[str]
+) -> None:
+    """The first bundle stays active, nothing temporary is left, and a retry works."""
+    universe_dir = tmp_path / "data" / "tefas"
+    assert resolve_active_bundle("tefas", tmp_path / "data").fingerprint == first_id
+    assert {path.name for path in (universe_dir / "bundles").iterdir()} == bundles_after_failure
+    assert {path.name for path in universe_dir.iterdir()} == {"bundles", "current.json"}
+
+    monkeypatch.undo()
+    retried = publish_bundle(staged, "tefas", tmp_path / "data")
+
+    assert retried.bundle_id != first_id
+    assert resolve_active_bundle("tefas", tmp_path / "data").fingerprint == retried.bundle_id
+
+
+def test_copy_failure_keeps_active_bundle(fixtures_dir, tmp_path, monkeypatch):
+    first_id, staged = _publish_first_then_stage_second(fixtures_dir, tmp_path)
+    real_copy = shutil.copy2
+
+    def fail_on_second_file(source, target):
+        if Path(source).name == "buyukluk.csv":
+            raise OSError("disk full")
+        return real_copy(source, target)
+
+    monkeypatch.setattr(bundle_module.shutil, "copy2", fail_on_second_file)
+    with pytest.raises(OSError, match="disk full"):
+        publish_bundle(staged, "tefas", tmp_path / "data")
+
+    _assert_publish_recovers(tmp_path, monkeypatch, first_id, staged, {first_id})
+
+
+def test_source_changed_during_copy_keeps_active_bundle(fixtures_dir, tmp_path, monkeypatch):
+    first_id, staged = _publish_first_then_stage_second(fixtures_dir, tmp_path)
+    real_copy = shutil.copy2
+
+    def copy_changed_content(source, target):
+        real_copy(source, target)
+        if Path(source).name == "getiri.csv":
+            _replace(Path(target), "ALTERED", "CHANGED")
+
+    monkeypatch.setattr(bundle_module.shutil, "copy2", copy_changed_content)
+    with pytest.raises(BundleValidationError, match="changed while it was being published"):
+        publish_bundle(staged, "tefas", tmp_path / "data")
+
+    _assert_publish_recovers(tmp_path, monkeypatch, first_id, staged, {first_id})
+
+
+@pytest.mark.parametrize("failing_step", ["directory", "pointer"])
+def test_replace_failure_keeps_active_bundle(fixtures_dir, tmp_path, monkeypatch, failing_step):
+    first_id, staged = _publish_first_then_stage_second(fixtures_dir, tmp_path)
+    second_id = validate_bundle(staged, "tefas").bundle_id
+    real_replace = os.replace
+
+    def fail_on_step(source, target):
+        step = "pointer" if Path(target).name == "current.json" else "directory"
+        if step == failing_step:
+            raise PermissionError(f"{step} is locked")
+        return real_replace(source, target)
+
+    monkeypatch.setattr(bundle_module.os, "replace", fail_on_step)
+    with pytest.raises(PermissionError, match=f"{failing_step} is locked"):
+        publish_bundle(staged, "tefas", tmp_path / "data")
+
+    # A pointer failure leaves the complete new version on disk, just not active.
+    published = {first_id} if failing_step == "directory" else {first_id, second_id}
+    _assert_publish_recovers(tmp_path, monkeypatch, first_id, staged, published)

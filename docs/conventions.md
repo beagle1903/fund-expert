@@ -12,16 +12,20 @@ python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e ".[dev,web]"
 npm --prefix frontend install
 
-# Full quality gate (same as CI): pytest+coverage, vitest, oxlint, vite build, vulture, pip check, git diff --check
+# Full quality gate (same as CI): ruff, pytest+coverage, vitest+coverage, oxlint, vite build, vulture, pip check, git diff --check
 .\scripts\check.ps1
 
-# Python tests (coverage floor 90% is enforced by addopts in pyproject.toml)
+# Python lint (rules in pyproject.toml; no formatter)
+.venv\Scripts\python.exe -m ruff check fundexpert tests
+
+# Python tests (a 90% floor on combined line and branch coverage is enforced by addopts in pyproject.toml)
 .venv\Scripts\python.exe -m pytest tests/
 # Single test: --no-cov avoids the coverage-floor failure on partial runs
 .venv\Scripts\python.exe -m pytest tests/test_pick.py::test_name --no-cov
 
 # Frontend
 npm --prefix frontend test                          # vitest run
+npm --prefix frontend run test:coverage             # full run with the coverage thresholds in vite.config.js
 npm --prefix frontend test -- src/App.test.jsx      # single file
 npm --prefix frontend run lint                      # oxlint
 npm --prefix frontend run build

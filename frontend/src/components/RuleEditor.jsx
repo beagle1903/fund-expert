@@ -103,13 +103,18 @@ export default function RuleEditor({ onClose, onSaved }) {
   const [activeTab, setActiveTab] = useState('bucket_rules');
   const [rules, setRules] = useState(EMPTY_RULES);
   const [loading, setLoading] = useState(true);
+  // Saving before a successful load would replace the saved rules with empty lists.
+  const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     getSelectionRules({ signal: controller.signal })
-      .then(setRules)
+      .then((savedRules) => {
+        setRules(savedRules);
+        setLoaded(true);
+      })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') {
           setError(requestError.message);
@@ -238,6 +243,10 @@ export default function RuleEditor({ onClose, onSaved }) {
         <div className="rules-editor-body">
           {loading ? (
             <div className="rules-empty" role="status">Loading selection rules…</div>
+          ) : !loaded ? (
+            <div className="rules-empty">
+              Selection rules could not be loaded. Close this editor and open it again to retry.
+            </div>
           ) : (
             <>
               <div className="rules-list-header">
@@ -352,7 +361,7 @@ export default function RuleEditor({ onClose, onSaved }) {
             <button
               type="button"
               className="btn-primary compact"
-              disabled={loading || saving}
+              disabled={!loaded || saving}
               onClick={handleSave}
             >
               <Save size={16} /> {saving ? 'Saving…' : 'Save & Rebuild'}
