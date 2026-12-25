@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import time
 import urllib.error
 from datetime import datetime
@@ -10,6 +11,7 @@ import pytest
 from fundexpert.news.tavily import (
     NewsHit,
     build_query,
+    prune_expired_cache,
     query_negative_news,
 )
 
@@ -183,6 +185,35 @@ def test_query_refetches_when_cache_expired(cache_dir):
         time.sleep(1.1)
         query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir, ttl_seconds=1)
     assert mock.call_count == 2
+
+def test_prune_deletes_only_expired_cache_entries(cache_dir):
+    cache_dir.mkdir()
+    expired, fresh = cache_dir / f"{'a' * 64}.json", cache_dir / f"{'b' * 64}.json"
+    foreign = cache_dir / "notes.json"
+    for path in (expired, fresh, foreign):
+        path.write_text("{}", encoding="utf-8")
+    old = time.time() - 7200
+    for path in (expired, foreign):
+        os.utime(path, (old, old))
+
+    prune_expired_cache(cache_dir, ttl_seconds=3600)
+
+    assert sorted(cache_dir.iterdir()) == sorted([fresh, foreign])
+
+
+def test_prune_ignores_a_missing_directory_and_delete_errors(cache_dir):
+    prune_expired_cache(cache_dir, ttl_seconds=3600)
+    cache_dir.mkdir()
+    for letter in "abc":
+        entry = cache_dir / f"{letter * 64}.json"
+        entry.write_text("{}", encoding="utf-8")
+        os.utime(entry, (0, 0))
+
+    with patch("pathlib.Path.unlink", side_effect=PermissionError("in use")) as unlink:
+        prune_expired_cache(cache_dir, ttl_seconds=3600)
+
+    assert unlink.call_count == 3  # one locked entry does not stop the others
+
 
 def test_cache_read_ignores_oserror_and_jsondecodeerror(cache_dir):
     from unittest.mock import patch

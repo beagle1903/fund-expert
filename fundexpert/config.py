@@ -160,5 +160,8 @@ DEFAULT_LLM_CONFIG = LLMConfig()
 LAST_RUN_FILE: Path = Path.home() / ".fundexpert" / "last.json"
 
 HISTORY_DIR: Path = Path.home() / ".fundexpert" / "runs"
+# Archived runs kept in HISTORY_DIR, all universes together. The
+# latest_<universe>.json files come on top and are never pruned.
+HISTORY_MAX_RUNS: int = 500
 
 DATA_ROOT: Path = Path(os.environ.get("FUNDEXPERT_DATA_DIR", Path(__file__).resolve().parent.parent / "data"))

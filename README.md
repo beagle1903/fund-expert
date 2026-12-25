@@ -108,6 +108,14 @@ Serbest-umbrella funds by default and reports how many it removed.
 `--qualified-investor` (CLI) or **Investor type → Qualified investor** (web)
 keeps them.
 
+Every CLI run and every portfolio you generate in the dashboard, including the
+rebuild after you save selection rules, is saved to `~/.fundexpert/runs`;
+`--diff-last` compares a CLI run with the last saved one.
+A result that is the same as the last saved one for its universe (settings, data
+snapshot, and picks) is not saved again, and neither is the portfolio the
+dashboard builds when the page loads. The folder keeps the newest 500 runs, plus
+one `latest_<universe>.json` per universe; older runs are deleted automatically.
+
 Local web application:
 
 ```powershell
@@ -154,7 +162,8 @@ and uses the quantitative portfolio unchanged.
   `investor_type` is `retail` (default, drops Serbest funds) or `qualified`;
   the response header carries `investor_type` and `excluded_qualified_only`.
   Set `refresh_data=true` to freshness-check and, when needed, refresh the
-  selected universe before generation.
+  selected universe before generation. Set `save_history=false` to keep the run
+  out of the saved run history; the default is `true`.
 - `POST /api/data-refresh` refreshes one selected universe. `force=true`
   bypasses the once-per-day freshness check.
 - `GET /api/founders?universe=tefas|befas` returns only canonical founders

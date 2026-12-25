@@ -51,7 +51,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    requestPortfolio(DEFAULT_CONFIG);
+    // Nobody asked for this run, so keep it out of the saved run history.
+    requestPortfolio({ ...DEFAULT_CONFIG, save_history: false });
     return () => activeRequest.current?.abort();
   }, [requestPortfolio]);
 
