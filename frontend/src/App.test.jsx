@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('./components/AllocationChart.jsx', () => ({
@@ -187,6 +188,27 @@ describe('App', () => {
       ([url]) => url === '/api/generate',
     );
     expect(JSON.parse(firstGenerate[1].body).refresh_data).toBe(true);
+  });
+
+  it('keeps the automatic first run out of the history but not a requested one', async () => {
+    const user = userEvent.setup();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+    await screen.findByText('AAA');
+
+    const generateBodies = () =>
+      fetch.mock.calls
+        .filter(([url]) => url === '/api/generate')
+        .map(([, options]) => JSON.parse(options.body));
+    // StrictMode mounts twice; the server still finishes the aborted request.
+    expect(generateBodies().map((body) => body.save_history)).toEqual([false, false]);
+
+    await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+    await waitFor(() => expect(generateBodies()).toHaveLength(3));
+    expect(generateBodies()[2]).not.toHaveProperty('save_history');
   });
 
   it('submits portfolio size as a number', async () => {
@@ -641,6 +663,7 @@ describe('App', () => {
       ([url]) => url === '/api/generate',
     )[1];
     expect(JSON.parse(rebuild[1].body).refresh_data).toBe(false);
+    expect(JSON.parse(rebuild[1].body)).not.toHaveProperty('save_history');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 

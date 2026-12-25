@@ -15,6 +15,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 import time
 import urllib.error
@@ -28,6 +29,7 @@ from fundexpert.utils.text import turkish_lower
 
 _TAVILY_ENDPOINT = "https://api.tavily.com/search"
 _USER_AGENT = "fundexpert/0.1 (+local)"
+_CACHE_NAME = re.compile(r"[0-9a-f]{64}\.json")
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +123,17 @@ def _read_cache(cache_dir: Path, key: str, ttl_seconds: int) -> list[NewsHit] | 
         )
         for item in payload.get("hits", [])
     ]
+
+
+def prune_expired_cache(cache_dir: Path, ttl_seconds: int) -> None:
+    """Delete cache entries older than the TTL, which are never read again."""
+    cutoff = time.time() - ttl_seconds
+    for path in cache_dir.glob("*.json"):
+        try:
+            if _CACHE_NAME.fullmatch(path.name) and path.stat().st_mtime < cutoff:
+                path.unlink(missing_ok=True)
+        except OSError as e:
+            logger.info("News cache entry could not be pruned: %s", e)
 
 
 def _write_cache(cache_dir: Path, key: str, hits: list[NewsHit]) -> None:

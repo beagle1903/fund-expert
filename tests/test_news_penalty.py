@@ -1,3 +1,4 @@
+import os
 from datetime import datetime
 from unittest.mock import patch
 
@@ -125,6 +126,20 @@ def test_matched_fund_loses_penalty_amount(scored, cache_dir):
     assert out.loc[out["fon_kodu"] == "B", "news_penalty"].iloc[0] == pytest.approx(0.20)
     for code in ("A", "C", "D", "E"):
         assert out.loc[out["fon_kodu"] == code, "news_penalty"].iloc[0] == pytest.approx(0.0)
+
+
+def test_news_pass_prunes_expired_cache_entries(scored, cache_dir):
+    cache_dir.mkdir()
+    expired = cache_dir / f"{'a' * 64}.json"
+    expired.write_text("{}", encoding="utf-8")
+    os.utime(expired, (0, 0))
+
+    with patch("fundexpert.news.penalty.query_negative_news", return_value=[]):
+        apply_negative_news_penalty(
+            scored, top_k=1, api_key="k", news_config=NewsConfig(cache_dir=cache_dir),
+        )
+
+    assert not expired.exists()
 
 
 def test_no_matches_returns_empty_hits_dict(scored, cache_dir):

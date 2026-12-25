@@ -22,7 +22,7 @@ import concurrent.futures
 import pandas as pd
 
 from fundexpert.news.match import extract_company_prefix
-from fundexpert.news.tavily import NewsHit, query_negative_news
+from fundexpert.news.tavily import NewsHit, prune_expired_cache, query_negative_news
 from fundexpert.config import NewsConfig
 
 
@@ -89,6 +89,9 @@ def apply_negative_news_penalty(
             excluded_domain_substrings=news_config.excluded_domain_substrings,
         )
         return prefix, hits
+
+    # Before the queries, so it cannot race with the entries they write.
+    prune_expired_cache(news_config.cache_dir, news_config.cache_ttl_seconds)
 
     updates = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=news_config.max_workers) as executor:

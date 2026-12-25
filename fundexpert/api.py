@@ -84,6 +84,8 @@ class GenerateRequest(BaseModel):
     founder: str | None = Field(default=None, min_length=1, max_length=200)
     news_enabled: bool = False
     refresh_data: bool = False
+    # False for runs the user did not ask for, such as the dashboard's first load.
+    save_history: bool = True
     selection_mode: SelectionMode = "quant"
     llm_provider: LLMProvider = "openrouter"
     llm_model: str | None = Field(
@@ -715,12 +717,13 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
             },
         ) from exc
 
-    history_header = dict(result.header)
-    history_header["data_snapshot"] = manifest.to_snapshot_dict()
-    try:
-        save_run(result.weighted, history_header, history_dir=HISTORY_DIR)
-    except OSError:
-        logger.warning("Portfolio history could not be saved.", exc_info=True)
+    if req.save_history:
+        history_header = dict(result.header)
+        history_header["data_snapshot"] = manifest.to_snapshot_dict()
+        try:
+            save_run(result.weighted, history_header, history_dir=HISTORY_DIR)
+        except OSError:
+            logger.warning("Portfolio history could not be saved.", exc_info=True)
 
     return GenerateResponse(
         weighted=weighted,

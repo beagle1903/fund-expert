@@ -618,6 +618,45 @@ def test_main_diff_last_calls_render_diff_when_previous_exists(monkeypatch, stub
     assert diff_calls[0] == fake_previous
 
 
+def test_main_diff_last_reports_no_change_for_an_unchanged_run(
+    monkeypatch, tmp_path, stub_cli_candidate_load, capsys
+):
+    """An unchanged run is not saved again, and --diff-last compares with the saved one."""
+    monkeypatch.setattr("sys.argv", ["fundexpert", "--diff-last"])
+    monkeypatch.setattr("fundexpert.cli.prompt_user", lambda *_args, **_kwargs: {
+        "universe": "tefas", "risk_level": "medium", "horizon": "medium",
+        "volume_priority": "medium", "fee_priority": "medium", "momentum_priority": "medium", "n": 5,
+    })
+    monkeypatch.setattr("fundexpert.cli.save_last_run_state", lambda _: None)
+    monkeypatch.setattr("fundexpert.cli.render_portfolio", lambda *a, **kw: None)
+    selected = pd.DataFrame({
+        "fon_kodu": ["AAK"], "fon_adi": ["AK FON"], "risk": [3],
+        "display_weight_pct": [100.0], "score": [0.7],
+    })
+    timestamps = iter([datetime(2026, 5, 12, 10, 0), datetime(2026, 5, 13, 10, 0)])
+    monkeypatch.setattr("fundexpert.cli.run_pipeline", lambda **kw: PipelineResult(
+        weighted=selected,
+        header={
+            "timestamp": next(timestamps),
+            "universe": "tefas", "risk_level": "medium", "horizon": "medium",
+            "volume_priority": "medium", "fee_priority": "medium", "n": 5, "warning": None,
+        },
+        hits_for_render={},
+        news_meta={"enabled": False},
+    ))
+    from fundexpert.cli import main
+
+    assert main() == 0
+    assert "daha önce kaydedilmiş run bulunamadı" in capsys.readouterr().err
+    assert main() == 0
+
+    out = capsys.readouterr().out
+    assert "2026-05-12 10:00" in out
+    assert "Değişiklik yok" in out
+    archived = [p for p in (tmp_path / "runs").iterdir() if not p.name.startswith("latest_")]
+    assert len(archived) == 1
+
+
 def test_ensure_utf8_stdio():
     from unittest.mock import MagicMock
     import sys

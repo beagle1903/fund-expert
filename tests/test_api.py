@@ -552,6 +552,21 @@ def test_generate_writes_run_the_cli_history_loader_can_read(client):
     assert record["n"] == 12
 
 
+def test_generate_skips_history_when_the_client_opts_out(client):
+    payload = {"universe": "tefas"}
+
+    automatic = client.post("/api/generate", json={**payload, "save_history": False})
+    assert automatic.status_code == 200
+    assert not api.HISTORY_DIR.exists()
+
+    # A run the user starts is saved, once per result.
+    for _ in range(2):
+        requested = client.post("/api/generate", json=payload)
+        assert requested.json()["weighted"] == automatic.json()["weighted"]
+    archived = [p for p in api.HISTORY_DIR.iterdir() if not p.name.startswith("latest_")]
+    assert len(archived) == 1
+
+
 def test_generate_returns_portfolio_when_history_write_fails(client, monkeypatch):
     def fail_save(*args, **kwargs):
         raise OSError("disk full")
