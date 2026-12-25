@@ -31,7 +31,7 @@ The numbered files, `implementation-plan.md`, and `docs/superpowers/` are histor
 
 ## Tests and data
 
-- `./scripts/check.ps1` is the full gate, the same one CI runs: pytest with a 90% coverage floor, vitest, oxlint, vite build, vulture, pip check, `git diff --check`.
+- `./scripts/check.ps1` is the full gate, the same one CI runs: ruff, pytest with a 90% line-and-branch coverage floor, vitest with coverage thresholds, oxlint, vite build, vulture, pip check, `git diff --check`. CI runs it on Ubuntu with Python 3.13 and 3.11 (the oldest supported) and on Windows with Python 3.13.
 - If any test fails, stop the current task and fix the tests first. If you are stuck for several turns, stop and ask the user for help.
 - `data/` (the TEFAS/BEFAS CSVs) is gitignored. `tests/test_smoke.py` reads it and skips without it, as in CI. Override the location with `FUNDEXPERT_DATA_DIR`; in a git worktree, junction `data/` to the main checkout.
 - Real-data tests enable pandera validation (`PipelineConfig.validate_schemas=True`).

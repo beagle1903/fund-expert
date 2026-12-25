@@ -10,14 +10,25 @@ permissions:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            python: "3.13"
+          # Oldest version in requires-python
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: windows-latest
+            python: "3.13"
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
           cache: pip
           cache-dependency-path: pyproject.toml
 
@@ -28,10 +39,13 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - name: Install Python package
+        shell: bash
+        env:
+          VENV_PYTHON: ${{ runner.os == 'Windows' && '.venv/Scripts/python.exe' || '.venv/bin/python' }}
         run: |
           python -m venv .venv
-          .venv/bin/python -m pip install -U pip
-          .venv/bin/python -m pip install -e ".[dev,web]"
+          "$VENV_PYTHON" -m pip install -U pip
+          "$VENV_PYTHON" -m pip install -e ".[dev,web]"
 
       - name: Install frontend
         run: npm ci --prefix frontend

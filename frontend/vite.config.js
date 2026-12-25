@@ -20,5 +20,10 @@ export default defineConfig({
     globals: true,
     pool: 'threads',
     setupFiles: './src/test/setup.js',
+    coverage: {
+      include: ['src/**/*.{js,jsx}'],
+      reporter: ['text'],
+      thresholds: { statements: 79, branches: 78, functions: 73, lines: 79 },
+    },
   },
 })

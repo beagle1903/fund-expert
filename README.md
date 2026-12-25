@@ -184,9 +184,10 @@ Run the complete local quality gate:
 .\scripts\check.ps1
 ```
 
-It runs the Python suite with coverage, frontend tests, frontend lint and
-production build, dead-code analysis, dependency checks, and `git diff --check`.
-The same script is the GitHub Actions check on pull requests and `main`. Live
+It runs Python lint, the Python suite with coverage, frontend tests with
+coverage, frontend lint and production build, dead-code analysis, dependency
+checks, and `git diff --check`. The same script is the GitHub Actions check on
+pull requests and `main`, on Ubuntu and Windows. Live
 TEFAS/BEFAS CSV smoke tests skip in CI because `/data/` is not in the public
 repository.
 
