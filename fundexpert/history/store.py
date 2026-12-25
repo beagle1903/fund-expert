@@ -102,16 +102,18 @@ def _write_atomic(path: Path, payload: str) -> None:
         raise
 
 
-def _read_latest(latest_path: Path) -> tuple[dict[str, Any], datetime] | None:
+def _read_latest(latest_path: Path) -> tuple[dict[str, Any], datetime, datetime] | None:
+    """Return the latest record, when it was saved, and when its result last came up."""
     try:
         record = json.loads(latest_path.read_text(encoding="utf-8"))
-        return record, datetime.fromisoformat(record["timestamp"])
+        saved_at = datetime.fromisoformat(record["timestamp"])
+        return record, saved_at, datetime.fromisoformat(record.get("last_seen", record["timestamp"]))
     except (OSError, KeyError, TypeError, ValueError):
         return None
 
 
-def _without_timestamp(record: dict[str, Any]) -> dict[str, Any]:
-    return {key: value for key, value in record.items() if key != "timestamp"}
+def _without_times(record: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in record.items() if key not in ("timestamp", "last_seen")}
 
 
 def save_run(
@@ -123,7 +125,8 @@ def save_run(
     """Save the current run to <history_dir>/YYYY-MM-DD_HH-MM-SS-ffffff_<universe>.json.
 
     A run that differs from latest_<universe>.json only in its timestamp is not
-    saved again. Either way, only the newest *max_runs* archived runs are kept.
+    saved again; latest_<universe>.json only notes its time as last_seen. Either
+    way, only the newest *max_runs* archived runs are kept.
 
     Returns the path of the run written or, when nothing was, of the archive
     with the latest run's timestamp. May raise on serialization or disk errors; caller should wrap in try/except.
@@ -186,20 +189,25 @@ def _write_run(
     latest_path = history_dir / f"latest_{universe}.json"
     latest = _read_latest(latest_path)
     if latest is not None:
-        latest_record, latest_ts = latest
-        latest_archive = history_dir / f"{latest_ts.strftime(_ARCHIVE_STEM_FORMAT)}_{universe}.json"
+        latest_record, saved_at, last_seen = latest
+        latest_archive = history_dir / f"{saved_at.strftime(_ARCHIVE_STEM_FORMAT)}_{universe}.json"
         # Compare as JSON, the form the saved record has. The archive may have
         # been pruned while latest_<universe>.json stayed; then save again.
         if (
-            _without_timestamp(json.loads(payload)) == _without_timestamp(latest_record)
+            _without_times(json.loads(payload)) == _without_times(latest_record)
             and latest_archive.exists()
         ):
+            if ts > last_seen:
+                # Keeps a slower, older run that finishes later from replacing this one.
+                seen = {**latest_record, "last_seen": ts.isoformat()}
+                with contextlib.suppress(OSError):
+                    _write_atomic(latest_path, json.dumps(seen, ensure_ascii=False, indent=2))
             return latest_archive
 
     path = _archive_path(history_dir, ts, universe)
     _write_atomic(path, payload)
 
-    if latest is None or latest[1] <= ts:
+    if latest is None or latest[2] <= ts:
         try:
             _write_atomic(latest_path, payload)
         except OSError:

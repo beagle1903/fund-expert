@@ -221,6 +221,36 @@ def test_changed_picks_are_saved(tmp_path, column, values):
     assert len(_archives(tmp_path)) == 2
 
 
+def test_slow_older_run_does_not_replace_a_newer_unchanged_one(tmp_path):
+    save_run(_make_selected(), _header_at(0), history_dir=tmp_path)
+    save_run(_make_selected(), _header_at(10), history_dir=tmp_path)  # unchanged, so skipped
+    save_run(_make_selected(), _header_at(7), history_dir=tmp_path)  # must not move the order back
+    slow = save_run(_make_selected(), _header_at(8, n=9), history_dir=tmp_path)
+
+    latest = load_last_run("tefas", history_dir=tmp_path)
+    assert slow.exists()
+    assert latest["n"] == 8
+    assert latest["timestamp"] == _START.isoformat()
+
+    # The result still counts as unchanged, and a really newer run replaces it.
+    save_run(_make_selected(), _header_at(11), history_dir=tmp_path)
+    assert len(_archives(tmp_path)) == 2
+    save_run(_make_selected(), _header_at(12, n=9), history_dir=tmp_path)
+    assert load_last_run("tefas", history_dir=tmp_path)["n"] == 9
+
+
+def test_skipped_run_survives_a_failed_latest_update(tmp_path, monkeypatch):
+    first = save_run(_make_selected(), _header_at(0), history_dir=tmp_path)
+
+    def fail(src, dst):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr("os.replace", fail)
+
+    assert save_run(_make_selected(), _header_at(5), history_dir=tmp_path) == first
+    assert len(list(tmp_path.iterdir())) == 2
+
+
 def test_result_that_returns_after_a_different_one_is_saved(tmp_path):
     for minute, n in enumerate((8, 9, 8)):
         save_run(_make_selected(), _header_at(minute, n=n), history_dir=tmp_path)
