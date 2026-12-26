@@ -43,13 +43,14 @@ function getOptionLabel(options, value) {
 export default function PortfolioSettings({
   config,
   founders,
+  foundersError,
   onApply,
   onClose,
 }) {
   const [draftConfig, setDraftConfig] = useState(() => ({ ...config }));
   const [founderOptions, setFounderOptions] = useState(founders);
   const [founderLoading, setFounderLoading] = useState(false);
-  const [founderError, setFounderError] = useState(null);
+  const [founderError, setFounderError] = useState(foundersError);
 
   useEffect(() => {
     if (
@@ -58,7 +59,8 @@ export default function PortfolioSettings({
       draftConfig.investor_type === config.investor_type
     ) {
       setFounderOptions(founders);
-      setFounderError(null);
+      setFounderLoading(false);
+      setFounderError(foundersError);
       return undefined;
     }
 
@@ -70,9 +72,10 @@ export default function PortfolioSettings({
     })
       .then(setFounderOptions)
       .catch((requestError) => {
-        if (requestError.name !== 'AbortError') {
+        // An abort while the body is read does not surface as an AbortError.
+        if (!controller.signal.aborted) {
           setFounderOptions([]);
-          setFounderError('Founder options could not be loaded yet.');
+          setFounderError(requestError.message);
         }
       })
       .finally(() => {
@@ -90,6 +93,7 @@ export default function PortfolioSettings({
     draftConfig.investor_type,
     draftConfig.universe,
     founders,
+    foundersError,
   ]);
 
   const handleChange = (event) => {
@@ -232,7 +236,11 @@ export default function PortfolioSettings({
                 Loading founder options…
               </p>
             )}
-            {founderError && <p className="settings-inline-error">{founderError}</p>}
+            {founderError && (
+              <p className="settings-inline-error" role="alert">
+                {founderError}
+              </p>
+            )}
           </section>
 
           <section className="settings-section" aria-labelledby="settings-profile-title">
