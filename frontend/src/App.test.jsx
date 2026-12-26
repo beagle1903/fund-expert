@@ -522,6 +522,138 @@ describe('App', () => {
     expect(screen.getByLabelText('Founder (Kurucu)')).toHaveValue('');
   });
 
+  describe('founder list errors', () => {
+    const scopeMessage =
+      'The local TEFAS data cannot serve this fund scope. Refresh the data and try again.';
+    const foundersBody = {
+      founders: [{ name: 'AK PORTFÖY YÖNETİMİ A.Ş.', fund_count: 2 }],
+    };
+    const scopeError = () =>
+      jsonResponse(
+        { detail: { code: 'FUND_SCOPE_UNAVAILABLE', message: scopeMessage } },
+        { ok: false, status: 503 },
+      );
+
+    function mockFounders(foundersFor) {
+      let runs = 0;
+      globalThis.fetch = vi.fn((url, options = {}) => {
+        if (url.startsWith('/api/founders')) {
+          const query = new URLSearchParams(url.split('?')[1]);
+          return foundersFor(query, options);
+        }
+        runs += 1;
+        return jsonResponse({
+          ...responseBody,
+          data_snapshot: { ...responseBody.data_snapshot, bundle_id: `bundle-${runs}` },
+        });
+      });
+    }
+
+    it('shows the API message for applied settings until a new snapshot loads founders', async () => {
+      let available = false;
+      mockFounders(() => (available ? jsonResponse(foundersBody) : scopeError()));
+      const user = userEvent.setup();
+      render(<App />);
+      await screen.findByText('AAA');
+
+      await openPortfolioSettings(user);
+      expect(await screen.findByRole('alert')).toHaveTextContent(scopeMessage);
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+      available = true;
+      await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+      await openPortfolioSettings(user);
+      expect(
+        await screen.findByRole('option', { name: 'AK PORTFÖY YÖNETİMİ A.Ş. (2)' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(scopeMessage)).not.toBeInTheDocument();
+    });
+
+    it('shows the API message for unapplied settings until founders load', async () => {
+      mockFounders((query) =>
+        query.get('fund_scope') === 'all' && query.get('investor_type') === 'retail'
+          ? scopeError()
+          : jsonResponse(foundersBody),
+      );
+      const user = userEvent.setup();
+      render(<App />);
+      await screen.findByText('AAA');
+
+      await openPortfolioSettings(user);
+      const scope = screen.getByLabelText('Eligible funds');
+      await user.selectOptions(scope, 'all');
+      expect(await screen.findByText(scopeMessage)).toBeInTheDocument();
+
+      // Still unapplied: the dialog loads these founders itself.
+      await user.selectOptions(screen.getByLabelText('Investor type'), 'qualified');
+      expect(
+        await screen.findByRole('option', { name: 'AK PORTFÖY YÖNETİMİ A.Ş. (2)' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(scopeMessage)).not.toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText('Investor type'), 'retail');
+      expect(await screen.findByText(scopeMessage)).toBeInTheDocument();
+      // Back to the applied settings: the dialog uses the founders App loaded.
+      await user.selectOptions(scope, 'open');
+      expect(screen.queryByText(scopeMessage)).not.toBeInTheDocument();
+    });
+
+    it('shows other founder errors for applied and unapplied settings', async () => {
+      mockFounders((query) =>
+        query.get('fund_scope') === 'all'
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : jsonResponse(null, { ok: false, status: 500 }),
+      );
+      const user = userEvent.setup();
+      render(<App />);
+      await screen.findByText('AAA');
+
+      await openPortfolioSettings(user);
+      expect(
+        await screen.findByText('Request failed with status 500.'),
+      ).toBeInTheDocument();
+      await user.selectOptions(screen.getByLabelText('Eligible funds'), 'all');
+      expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    });
+
+    it('shows no error or loading note for requests aborted while their body is read', async () => {
+      const aborted = [];
+      let requests = 0;
+      // App's first request hangs until the first snapshot replaces it.
+      mockFounders((query, { signal }) =>
+        ++requests === 1 || query.get('fund_scope') === 'all'
+          ? Promise.resolve({
+              ok: false,
+              status: 503,
+              json: () =>
+                new Promise((resolve, reject) => {
+                  signal.addEventListener('abort', () => {
+                    aborted.push(query.get('fund_scope'));
+                    reject(new DOMException('Aborted', 'AbortError'));
+                  });
+                }),
+            })
+          : jsonResponse(foundersBody),
+      );
+      const user = userEvent.setup();
+      render(<App />);
+      await screen.findByText('AAA');
+
+      await openPortfolioSettings(user);
+      const scope = screen.getByLabelText('Eligible funds');
+      await user.selectOptions(scope, 'all');
+      expect(screen.getByText('Loading founder options…')).toBeInTheDocument();
+      await user.selectOptions(scope, 'open');
+
+      expect(aborted).toEqual(['open', 'all']);
+      expect(
+        await screen.findByRole('option', { name: 'AK PORTFÖY YÖNETİMİ A.Ş. (2)' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByText('Loading founder options…')).not.toBeInTheDocument();
+    });
+  });
+
   it('shows safe API error details', async () => {
     globalThis.fetch = vi.fn(() =>
       jsonResponse(

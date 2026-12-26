@@ -16,6 +16,7 @@ export default function App() {
   const [config, setConfig] = useState(DEFAULT_CONFIG);
   const [data, setData] = useState(null);
   const [founders, setFounders] = useState([]);
+  const [foundersError, setFoundersError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [buildProfileOpen, setBuildProfileOpen] = useState(false);
@@ -59,13 +60,15 @@ export default function App() {
   useEffect(() => {
     const controller = new AbortController();
     setFounders([]);
+    setFoundersError(null);
     getFounders(config.universe, config.fund_scope, config.investor_type, {
       signal: controller.signal,
     })
       .then(setFounders)
       .catch((requestError) => {
-        if (requestError.name !== 'AbortError') {
-          setFounders([]);
+        // An abort while the body is read does not surface as an AbortError.
+        if (!controller.signal.aborted) {
+          setFoundersError(requestError.message);
         }
       });
     return () => controller.abort();
@@ -144,6 +147,7 @@ export default function App() {
         <PortfolioSettings
           config={config}
           founders={founders}
+          foundersError={foundersError}
           onClose={() => setSettingsOpen(false)}
           onApply={handleSettingsApplied}
         />
