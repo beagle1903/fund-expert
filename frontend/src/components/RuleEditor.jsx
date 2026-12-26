@@ -3,6 +3,7 @@ import {
   ArrowDown,
   ArrowUp,
   Plus,
+  RotateCcw,
   Save,
   ShieldCheck,
   Trash2,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   getSelectionRules,
+  resetSelectionRules,
   updateSelectionRules,
 } from '../api/fundexpert.js';
 
@@ -106,6 +108,10 @@ export default function RuleEditor({ onClose, onSaved }) {
   // Saving before a successful load would replace the saved rules with empty lists.
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
+  // A damaged rules file fails every load, and only a reset replaces it.
+  const [damaged, setDamaged] = useState(false);
+  // 'idle', then 'confirming'; 'dismissed' returns focus to the reset button.
+  const [resetStep, setResetStep] = useState('idle');
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -117,6 +123,7 @@ export default function RuleEditor({ onClose, onSaved }) {
       })
       .catch((requestError) => {
         if (requestError.name !== 'AbortError') {
+          setDamaged(requestError.code === 'USER_RULES_INVALID');
           setError(requestError.message);
         }
       })
@@ -190,6 +197,19 @@ export default function RuleEditor({ onClose, onSaved }) {
     }
   };
 
+  const handleReset = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      onSaved(await resetSelectionRules());
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setResetStep('dismissed');
+      setSaving(false);
+    }
+  };
+
   const activeRules = rules[activeTab];
   const isExclusionTab = activeTab === 'exclusion_rules';
 
@@ -245,7 +265,9 @@ export default function RuleEditor({ onClose, onSaved }) {
             <div className="rules-empty" role="status">Loading selection rules…</div>
           ) : !loaded ? (
             <div className="rules-empty">
-              Selection rules could not be loaded. Close this editor and open it again to retry.
+              {damaged
+                ? 'Selection rules could not be loaded. Fix the file and open this editor again, or use Reset to defaults below.'
+                : 'Selection rules could not be loaded. Close this editor and open it again to retry.'}
             </div>
           ) : (
             <>
@@ -352,22 +374,66 @@ export default function RuleEditor({ onClose, onSaved }) {
           </datalist>
         )}
 
-        <footer className="rules-editor-footer">
-          <span>Changes are saved atomically to fundexpert/rules.json.</span>
-          <div>
-            <button type="button" className="btn-secondary compact" onClick={onClose}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn-primary compact"
-              disabled={!loaded || saving}
-              onClick={handleSave}
-            >
-              <Save size={16} /> {saving ? 'Saving…' : 'Save & Rebuild'}
-            </button>
-          </div>
-        </footer>
+        {resetStep === 'confirming' ? (
+          <footer
+            key="confirm-reset"
+            className="rules-editor-footer"
+            role="group"
+            aria-label="Confirm reset"
+          >
+            <p id="rules-reset-warning">
+              Reset strategies, sectors and exclusions to the defaults? This
+              permanently discards all your rule edits.
+            </p>
+            <div>
+              <button
+                type="button"
+                className="btn-secondary compact"
+                aria-describedby="rules-reset-warning"
+                autoFocus
+                disabled={saving}
+                onClick={() => setResetStep('dismissed')}
+              >
+                Keep my rules
+              </button>
+              <button
+                type="button"
+                className="btn-secondary compact danger"
+                aria-describedby="rules-reset-warning"
+                disabled={saving}
+                onClick={handleReset}
+              >
+                <RotateCcw size={16} /> {saving ? 'Resetting…' : 'Reset & Rebuild'}
+              </button>
+            </div>
+          </footer>
+        ) : (
+          <footer key="actions" className="rules-editor-footer">
+            <span>Save &amp; Rebuild stores your edits in ~/.fundexpert/selection_rules.json.</span>
+            <div>
+              <button
+                type="button"
+                className="btn-secondary compact"
+                autoFocus={resetStep === 'dismissed'}
+                disabled={!(loaded || damaged) || saving}
+                onClick={() => setResetStep('confirming')}
+              >
+                <RotateCcw size={16} /> Reset to defaults
+              </button>
+              <button type="button" className="btn-secondary compact" onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-primary compact"
+                disabled={!loaded || saving}
+                onClick={handleSave}
+              >
+                <Save size={16} /> {saving ? 'Saving…' : 'Save & Rebuild'}
+              </button>
+            </div>
+          </footer>
+        )}
       </section>
     </div>
   );

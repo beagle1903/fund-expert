@@ -6,6 +6,7 @@ import {
   getBuildProfile,
   getFounders,
   getSelectionRules,
+  resetSelectionRules,
   updateBuildProfile,
   updateSelectionRules,
 } from './fundexpert.js';
@@ -15,6 +16,7 @@ const CALLS = [
   ['getFounders', () => getFounders('tefas', 'open', 'retail')],
   ['getSelectionRules', () => getSelectionRules()],
   ['updateSelectionRules', () => updateSelectionRules({})],
+  ['resetSelectionRules', () => resetSelectionRules()],
   ['getBuildProfile', () => getBuildProfile()],
   ['updateBuildProfile', () => updateBuildProfile({})],
 ];

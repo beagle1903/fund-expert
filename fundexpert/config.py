@@ -159,6 +159,10 @@ DEFAULT_LLM_CONFIG = LLMConfig()
 
 LAST_RUN_FILE: Path = Path.home() / ".fundexpert" / "last.json"
 
+# The user's edits to the selection rules. The defaults are the read-only
+# fundexpert/rules.json in the package (see fundexpert/utils/rules.py).
+SELECTION_RULES_FILE: Path = Path.home() / ".fundexpert" / "selection_rules.json"
+
 HISTORY_DIR: Path = Path.home() / ".fundexpert" / "runs"
 # Archived runs kept in HISTORY_DIR, all universes together. The
 # latest_<universe>.json files come on top and are never pruned.
