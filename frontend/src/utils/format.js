@@ -2,6 +2,11 @@ export function formatExportedAt(value) {
   return value ? value.replace('T', ' ').slice(0, 16) : 'UNKNOWN';
 }
 
+// Without a key the API skips the news pass, so its zero hits mean "not checked".
+export function isNewsKeyMissing(newsMeta) {
+  return newsMeta.enabled && newsMeta.key_present === false;
+}
+
 // Counts searches, not funds: one search covers every fund of a company.
 // The failed count includes the searches that timed out.
 export function describeFailedSearches(newsMeta) {

@@ -42,6 +42,7 @@ describe('NewsResults', () => {
         hitsForRender={{}}
         newsMeta={{
           enabled: true,
+          key_present: true,
           total_hits: 0,
           searches_total: 12,
           searches_failed: 0,
@@ -93,6 +94,27 @@ describe('NewsResults', () => {
       '5 of 12 searches failed (3 timed out). Funds covered by a failed search were not checked for negative news.',
     );
     expect(screen.getByText('AAA')).toBeInTheDocument();
+  });
+
+  it('says the pass was skipped when the key is missing', () => {
+    render(
+      <NewsResults
+        hitsForRender={{}}
+        newsMeta={{
+          enabled: true,
+          key_present: false,
+          total_hits: 0,
+          searches_total: 0,
+          searches_failed: 0,
+          searches_timed_out: 0,
+          displaced: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'News pass skipped: TAVILY_API_KEY is not set. No fund in this portfolio was checked for negative news.',
+    );
   });
 
   it('renders nothing when the news pass is disabled', () => {
