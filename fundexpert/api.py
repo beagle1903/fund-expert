@@ -9,9 +9,11 @@ import threading
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Literal
+from urllib.parse import urlsplit
 
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from fundexpert.build_profile import (
@@ -73,7 +75,47 @@ Universe = Literal["tefas", "befas"]
 Priority = Literal["low", "medium", "high"]
 Horizon = Literal["short", "medium", "long"]
 
-app = FastAPI(title="Fundexpert API", version="0.1.0")
+# The only names this API answers to; the port does not matter.
+_LOOPBACK_HOSTS = ("127.0.0.1", "localhost", "::1")
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _is_loopback_origin(origin: str) -> bool:
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and parts.hostname in _LOOPBACK_HOSTS
+
+
+async def _reject_foreign_origin(request: Request) -> None:
+    """Refuse a state-changing request that a page on another site sent.
+
+    Browsers always send ``Origin`` with these methods, so a request without it
+    comes from a script or a tool such as curl.
+    """
+    origin = request.headers.get("origin")
+    if request.method in _SAFE_METHODS or origin is None or _is_loopback_origin(origin):
+        return
+    raise HTTPException(
+        status_code=403,
+        detail={
+            "code": "FORBIDDEN_ORIGIN",
+            "message": "Only pages served from this computer can change data.",
+        },
+    )
+
+
+app = FastAPI(
+    title="Fundexpert API",
+    version="0.1.0",
+    dependencies=[Depends(_reject_foreign_origin)],
+)
+# Stops DNS rebinding: a foreign name that resolves to 127.0.0.1 gets a 400.
+app.add_middleware(
+    TrustedHostMiddleware,
+    allowed_hosts=[f"[{host}]" if ":" in host else host for host in _LOOPBACK_HOSTS],
+)
 
 
 class GenerateRequest(BaseModel):

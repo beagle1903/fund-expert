@@ -128,7 +128,7 @@ def client(fixtures_dir, tmp_path, monkeypatch):
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OLLAMA_API_KEY", raising=False)
     api.clear_candidate_cache()
-    with TestClient(api.app) as test_client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as test_client:
         yield test_client
     api.clear_candidate_cache()
 

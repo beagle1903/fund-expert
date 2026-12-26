@@ -111,6 +111,17 @@ def _is_excluded(url: str, substrings: tuple[str, ...]) -> bool:
     return any(s.lower() in host for s in substrings)
 
 
+def _is_allowed(url: str, domains: tuple[str, ...]) -> bool:
+    """Whether the URL is on one of the domains or a subdomain; no domains allows all."""
+    if not domains:
+        return True
+    # Browsers read "\\" as "/", so they can see another host than urlparse does.
+    if "\\" in url or not url.lower().startswith(("https://", "http://")):
+        return False
+    host = _hostname(url)
+    return any(host == d.lower() or host.endswith(f".{d.lower()}") for d in domains)
+
+
 def _read_cache(cache_dir: Path, key: str, ttl_seconds: int) -> list[NewsHit] | None:
     """Return cached hits if the cache entry exists and is fresh; else None."""
     path = cache_dir / f"{key}.json"
@@ -318,11 +329,12 @@ def query_negative_news(
     are cut to the time left before it.
 
     `allowed_domains` is forwarded to Tavily as ``include_domains`` —
-    server-side restriction to trusted news outlets. Empty tuple → no
-    restriction (broad search). `excluded_domain_substrings` is applied
-    client-side: any hit whose hostname contains one of the substrings
-    (case-insensitive) is dropped. Used as defense-in-depth against
-    issuer-owned domains (e.g. ``*portfoy*``) slipping through.
+    server-side restriction to trusted news outlets — and checked again on
+    the returned URLs. Empty tuple → no restriction (broad search).
+    `excluded_domain_substrings` is applied client-side: any hit whose
+    hostname contains one of the substrings (case-insensitive) is dropped.
+    Used as defense-in-depth against issuer-owned domains (e.g.
+    ``*portfoy*``) slipping through.
     """
     query = build_query(company_prefix, keywords)
     if not query:
@@ -351,7 +363,11 @@ def query_negative_news(
         error_type = NewsSearchTimeout if _is_timeout(e) else NewsSearchError
         raise error_type(str(e)) from e
 
-    hits = [h for h in hits if not _is_excluded(h.url, excluded_domain_substrings)]
+    hits = [
+        h for h in hits
+        if _is_allowed(h.url, allowed_domains)
+        and not _is_excluded(h.url, excluded_domain_substrings)
+    ]
 
     _write_cache(cache_dir, key, hits)
     return hits

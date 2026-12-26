@@ -27,6 +27,8 @@ MIN_OPEN_ROWS_BY_UNIVERSE = {"tefas": 500, "befas": 250}
 # funds often have no fee row, and clean_candidates would drop them anyway.
 MAX_IGNORED_CODE_SET_DIFFERENCES = {"tefas": 60, "befas": 5}
 MAX_IGNORED_OPEN_CODE_DIFFERENCES = 5
+# Measured 2026-12-26: the largest response, the TEFAS size view, is 0.64 MB.
+MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -177,7 +179,7 @@ def _request_rows(
     )
     try:
         with opener(request, timeout=timeout_seconds) as response:
-            raw = response.read()
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
     except HTTPError as exc:
         raise WebExportError(
             f"TEFAS web export returned HTTP {exc.code} for "
@@ -187,6 +189,11 @@ def _request_rows(
         raise WebExportError(
             f"TEFAS web export could not be reached for {definition.listing_type}."
         ) from exc
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise WebExportError(
+            f"TEFAS returned more than {MAX_RESPONSE_BYTES} bytes for "
+            f"{definition.listing_type}."
+        )
 
     try:
         parsed = json.loads(raw.decode("utf-8"), parse_float=Decimal)
