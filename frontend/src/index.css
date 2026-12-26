@@ -1329,6 +1329,12 @@ section > p {
   .dashboard-container {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  /* One column: a pinned panel would sit under the content scrolling past it. */
+  .control-panel {
+    position: static;
+  }
+
   .charts-row {
     grid-template-columns: 1fr;
   }
