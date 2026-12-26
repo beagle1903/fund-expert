@@ -381,6 +381,28 @@ def test_query_filters_excluded_domain_substrings(cache_dir):
     assert [h.source for h in hits] == ["dunya.com"]
 
 
+def test_query_drops_hits_outside_the_allowlist(cache_dir):
+    """Tavily gets the allowlist, but the returned URLs are checked again."""
+    urls = [
+        "https://dunya.com/a",
+        "https://www.DUNYA.com/b",
+        "https://ekonomi.dunya.com/c",
+        "https://notdunya.com/d",
+        "https://dunya.com.attacker.example/e",
+        "https://attacker.example/dunya.com",
+        "https://dunya.com@attacker.example/f",
+        "https://attacker.example\\@dunya.com/g",
+        "javascript://dunya.com/%0aalert(1)",
+    ]
+    payload = {"results": [{"title": "ceza", "url": url} for url in urls]}
+    with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
+        hits = query_negative_news(
+            "AK PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir,
+            allowed_domains=("dunya.com",),
+        )
+    assert [h.url for h in hits] == urls[:3]
+
+
 def test_excluded_substrings_match_case_insensitive(cache_dir):
     """Substring match is case-insensitive so PORTFOY/Portfoy/portföy all hit."""
     payload = {"results": [

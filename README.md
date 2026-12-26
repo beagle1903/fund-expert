@@ -227,6 +227,11 @@ Invalid request values return `422`. Unavailable or invalid data returns a safe
 `503 DATA_UNAVAILABLE`. A damaged selection-rules file returns
 `503 USER_RULES_INVALID`, also from `POST /api/generate`.
 
+The API answers only to loopback names (`127.0.0.1`, `localhost`, `[::1]`, any
+port); any other `Host` header gets `400`. A `POST`, `PUT` or `DELETE` sent by a
+page on another site (a non-loopback `Origin` header) gets
+`403 FORBIDDEN_ORIGIN`. Requests without `Origin`, such as curl or scripts, work.
+
 ## Verification
 
 Run the complete local quality gate:

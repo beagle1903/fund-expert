@@ -36,7 +36,7 @@ def client(fixtures_dir, tmp_path, monkeypatch):
     monkeypatch.setattr(api, "DATA_ROOT", data_root)
     monkeypatch.setattr(api, "HISTORY_DIR", tmp_path / "runs")
     api.clear_candidate_cache()
-    with TestClient(api.app) as test_client:
+    with TestClient(api.app, base_url="http://127.0.0.1") as test_client:
         yield test_client
     api.clear_candidate_cache()
 
@@ -45,6 +45,118 @@ def client(fixtures_dir, tmp_path, monkeypatch):
 def user_rules_file():
     """The per-test user file that conftest points the rules module at."""
     return rules_module.SELECTION_RULES_FILE
+
+
+_STATE_CHANGING_ENDPOINTS = [
+    ("POST", "/api/generate"),
+    ("POST", "/api/data-refresh"),
+    ("PUT", "/api/build-profile"),
+    ("PUT", "/api/selection-rules"),
+    ("DELETE", "/api/selection-rules"),
+]
+
+
+def test_foreign_host_is_rejected_on_every_route(client):
+    routes = [
+        (method, route.path) for route in api.app.routes for method in route.methods
+    ]
+    assert set(_STATE_CHANGING_ENDPOINTS) <= set(routes)
+
+    for method, path in [*routes, ("GET", "/no-such-path")]:
+        response = client.request(
+            method, path, headers={"Host": "attacker.example:8000"}
+        )
+        assert response.status_code == 400, (method, path)
+
+
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [
+        ("127.0.0.1:8010", 200),
+        ("localhost:8000", 200),
+        ("LOCALHOST", 200),
+        ("[::1]:8000", 200),
+        ("127.0.0.1.attacker.example", 400),
+        ("localhost.attacker.example:8000", 400),
+        ("testserver", 400),
+        ("", 400),
+    ],
+)
+def test_only_loopback_hosts_are_accepted_on_any_port(client, host, status):
+    response = client.get("/api/selection-rules", headers={"Host": host})
+
+    assert response.status_code == status
+
+
+def test_state_changing_endpoints_are_all_covered():
+    assert sorted(_STATE_CHANGING_ENDPOINTS) == sorted(
+        (method, route.path)
+        for route in api.app.routes
+        for method in route.methods - {"GET", "HEAD", "OPTIONS"}
+    )
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://attacker.example",
+        "http://localhost.attacker.example:5173",
+        "http://127.0.0.1@attacker.example",
+        "ftp://127.0.0.1",
+        "http://[bad",
+        "null",
+        "",
+    ],
+)
+@pytest.mark.parametrize(("method", "path"), _STATE_CHANGING_ENDPOINTS)
+def test_foreign_origin_cannot_change_state(client, monkeypatch, method, path, origin):
+    def must_not_run(*args, **kwargs):
+        raise AssertionError("the endpoint ran")
+
+    for name in (
+        "run_pipeline",
+        "refresh_universe",
+        "save_build_profile",
+        "save_editable_rules",
+        "reset_editable_rules",
+    ):
+        monkeypatch.setattr(api, name, must_not_run)
+    bodies = {
+        "/api/generate": {"universe": "tefas"},
+        "/api/data-refresh": {"universe": "tefas"},
+        "/api/build-profile": DEFAULT_BUILD_PROFILE,
+        "/api/selection-rules": client.get("/api/selection-rules").json(),
+    }
+
+    response = client.request(
+        method, path, json=bodies[path], headers={"Origin": origin}
+    )
+
+    assert response.status_code == 403
+    assert response.json()["detail"]["code"] == "FORBIDDEN_ORIGIN"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Origin": "http://localhost:5173"},
+        {"Origin": "http://127.0.0.1:5183"},
+        {"Origin": "http://[::1]:5173"},
+    ],
+)
+def test_loopback_or_missing_origin_can_change_state(client, headers):
+    response = client.delete("/api/selection-rules", headers=headers)
+
+    assert response.status_code == 200
+
+
+def test_reads_do_not_check_the_origin(client):
+    response = client.get(
+        "/api/selection-rules", headers={"Origin": "https://attacker.example"}
+    )
+
+    assert response.status_code == 200
 
 
 def test_generate_returns_projected_contract_and_snapshot(client):

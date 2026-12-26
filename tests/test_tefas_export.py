@@ -9,6 +9,7 @@ from fundexpert.data.bundle import BundleValidationError, validate_bundle
 from fundexpert.data.loader import GETIRI_RENAME, _read_one
 from fundexpert.data.tefas_export import (
     EXPORTS,
+    MAX_RESPONSE_BYTES,
     OPEN_CODES_EXPORT,
     WebExportError,
     _one_month_before,
@@ -54,8 +55,9 @@ class FakeResponse:
     def __exit__(self, *args):
         return False
 
-    def read(self):
-        return json.dumps(self.payload, default=float, ensure_ascii=False).encode("utf-8")
+    def read(self, size=-1):
+        body = json.dumps(self.payload, default=float, ensure_ascii=False).encode("utf-8")
+        return body if size < 0 else body[:size]
 
 
 class RecordingOpener:
@@ -397,7 +399,7 @@ def test_download_web_export_bundle_wraps_transport_errors(tmp_path, error, mess
 
 def test_download_web_export_bundle_rejects_invalid_json(tmp_path):
     class InvalidResponse(FakeResponse):
-        def read(self):
+        def read(self, size=-1):
             return b"not-json"
 
     with pytest.raises(WebExportError, match="invalid JSON"):
@@ -406,6 +408,35 @@ def test_download_web_export_bundle_rejects_invalid_json(tmp_path):
             tmp_path,
             opener=lambda *args, **kwargs: InvalidResponse(None),
         )
+
+
+def _padded_to(total_bytes):
+    """Valid export responses, padded with trailing spaces to an exact size."""
+    opener = RecordingOpener()
+
+    class PaddedResponse(FakeResponse):
+        def read(self, size=-1):
+            body = super().read().ljust(total_bytes)
+            return body if size < 0 else body[:size]
+
+    return lambda request, *, timeout: PaddedResponse(
+        opener(request, timeout=timeout).payload
+    )
+
+
+def test_download_web_export_bundle_accepts_a_response_at_the_size_limit(tmp_path):
+    download_web_export_bundle("tefas", tmp_path, opener=_padded_to(MAX_RESPONSE_BYTES))
+
+    assert (tmp_path / "getiri.csv").exists()
+
+
+def test_download_web_export_bundle_rejects_an_oversized_response(tmp_path):
+    with pytest.raises(WebExportError, match=f"more than {MAX_RESPONSE_BYTES} bytes"):
+        download_web_export_bundle(
+            "tefas", tmp_path, opener=_padded_to(MAX_RESPONSE_BYTES + 1)
+        )
+
+    assert not list(tmp_path.iterdir())
 
 
 def test_download_web_export_bundle_rejects_unexpected_shape(tmp_path):
