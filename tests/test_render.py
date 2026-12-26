@@ -187,14 +187,16 @@ def test_render_marks_penalized_pick_in_fon_kodu_and_score(capsys):
                      "source": "x.com"}]}
     news_meta = {"enabled": True, "key_present": True, "top_k": 9,
                  "total_hits": 1, "displaced": []}
-    render_portfolio(_selected(), _header(), news=news, news_meta=news_meta)
+    # Not the default penalty: the cell must show what this run deducted.
+    selected = _selected().assign(news_penalty=[0.0, 0.35])
+    render_portfolio(selected, _header(), news=news, news_meta=news_meta)
     out = capsys.readouterr().out
     # Penalized row's fon_kodu cell carries the marker
     assert "BBB 📰" in out
-    # Penalized row's score cell shows the delta (penalty value comes from config)
-    assert "(−0.20)" in out
-    # Clean row's score cell does NOT carry the delta
-    assert "0.71 (−0.20)" not in out
+    # Penalized row's score cell shows the delta (it can wrap below the score)
+    assert "(−0.35)" in out
+    # Clean row's score cell does NOT carry a delta
+    assert out.count("(−") == 1
 
 
 def test_render_does_not_mark_rows_when_news_meta_absent(capsys):
@@ -204,7 +206,7 @@ def test_render_does_not_mark_rows_when_news_meta_absent(capsys):
     out = capsys.readouterr().out
     # Row markers (fon_kodu cell + score delta) suppressed; footer 📰 heading is unrelated.
     assert "BBB 📰" not in out
-    assert "(−0.20)" not in out
+    assert "(−" not in out
 
 
 def test_render_displaced_footer_renders_when_news_meta_has_displaced(capsys):

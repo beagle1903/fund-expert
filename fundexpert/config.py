@@ -6,13 +6,13 @@ from typing import Literal
 
 from dataclasses import dataclass
 
-@dataclass
+@dataclass(frozen=True)
 class ScoringConfig:
     priority_weights: dict[str, float]
     risk_level_lambdas: dict[str, float]
     horizon_buckets: dict[str, tuple[str, ...]]
 
-@dataclass
+@dataclass(frozen=True)
 class SelectionConfig:
     weight_epsilon: float
     weight_step_pct: int
@@ -41,12 +41,6 @@ DEFAULT_SELECTION_CONFIG = SelectionConfig(
 )
 
 # --- Selection constants ------------------------------------------------------
-
-DEFAULT_MAX_PER_TYPE: int = 2
-
-# Per-sector cap. "diversified" sector (no sector keyword in name) is exempt.
-DEFAULT_MAX_PER_SECTOR: int = 2
-
 
 DiversificationMode = Literal["strict", "balanced", "relaxed"]
 FundScope = Literal["open", "all"]
@@ -91,7 +85,9 @@ def resolve_diversification_caps(
     )
 
 MAX_CSV_SIZE_BYTES: int = 50 * 1024 * 1024
-@dataclass
+
+
+@dataclass(frozen=True)
 class NewsConfig:
     api_key_env: str = "TAVILY_API_KEY"
     query_top_k_multiplier: int = 3
@@ -129,10 +125,6 @@ class NewsConfig:
     max_workers: int = 25
 
 DEFAULT_NEWS_CONFIG = NewsConfig()
-
-# Export backward-compatible aliases for cli.py and render/table.py
-NEWS_API_KEY_ENV = DEFAULT_NEWS_CONFIG.api_key_env
-NEGATIVE_NEWS_PENALTY = DEFAULT_NEWS_CONFIG.negative_news_penalty
 
 # --- LLM selection mode --------------------------------------------------------
 

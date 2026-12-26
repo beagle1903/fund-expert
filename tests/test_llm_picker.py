@@ -179,7 +179,7 @@ def test_user_message_is_json_and_hides_non_finite_numbers():
         scored,
         required=2,
         max_per_type=2,
-        max_per_sector=None,
+        max_per_sector=2,
         settings={"horizon": "long"},
         news_titles_by_code={"F01": ["Soruşturma"]},
     ))
@@ -233,4 +233,4 @@ def test_cap_violations_exempts_other_and_diversified():
         "strategy 'equity' has 3 funds; the cap is 2",
         "sector 'gold' has 3 funds; the cap is 2",
     ]
-    assert cap_violations(frame, max_per_type=3, max_per_sector=None) == []
+    assert cap_violations(frame, max_per_type=3, max_per_sector=3) == []
