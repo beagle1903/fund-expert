@@ -1,7 +1,10 @@
 import { Activity, CalendarClock, Newspaper, ShieldAlert } from 'lucide-react';
-import { formatExportedAt } from '../utils/format.js';
+import { describeFailedSearches, formatExportedAt } from '../utils/format.js';
 
 export default function SummaryCards({ header, newsMeta, snapshot }) {
+  const failedSearches = describeFailedSearches(newsMeta);
+  const newsPenalties = failedSearches?.allFailed ? 'N/A' : newsMeta.total_hits;
+
   return (
     <div className="summary-cards">
       <div className="glass-panel stat-card">
@@ -34,9 +37,12 @@ export default function SummaryCards({ header, newsMeta, snapshot }) {
           color={newsMeta.enabled ? 'var(--danger)' : 'var(--text-secondary)'}
         />
         <div className="stat-value">
-          {newsMeta.enabled ? newsMeta.total_hits : 'OFF'}
+          {newsMeta.enabled ? newsPenalties : 'OFF'}
         </div>
         <div className="stat-label">News Penalties</div>
+        {failedSearches && (
+          <div className="stat-note stat-note-warning">{failedSearches.summary}</div>
+        )}
       </div>
       <div className="glass-panel stat-card">
         <CalendarClock size={24} color="var(--accent-primary)" />

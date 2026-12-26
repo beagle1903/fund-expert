@@ -109,11 +109,15 @@ def render_portfolio(
         if not news_meta.get("key_present"):
             console.print("Haber taraması: atlandı (TAVILY_API_KEY tanımsız)")
         else:
+            searches = news_meta.get("searches_total", 0)
+            failed = news_meta.get("searches_failed", 0)
+            all_failed = failed > 0 and failed == searches
             parts = [
-                "Haber taraması: aktif",
+                f"Haber taraması: {'başarısız' if all_failed else 'aktif'}",
                 f"top-K={news_meta['top_k']}",
-                f"{news_meta['total_hits']} fonda olumsuz haber",
             ]
+            if not all_failed:
+                parts.append(f"{news_meta['total_hits']} fonda olumsuz haber")
             displaced_count = len(news_meta.get("displaced", []))
             if news_meta["total_hits"] > 0:
                 if displaced_count == 0:
@@ -121,6 +125,19 @@ def render_portfolio(
                 else:
                     parts.append(f"{displaced_count} pick değişti")
             console.print("  •  ".join(parts), soft_wrap=True)
+            if failed:
+                timed_out = news_meta.get("searches_timed_out", 0)
+                timeout_note = f" ({timed_out} zaman aşımı)" if timed_out else ""
+                unchecked = (
+                    "Hiçbir fon olumsuz haber için kontrol edilemedi."
+                    if all_failed
+                    else "Başarısız aramaların kapsadığı fonlar olumsuz haber için kontrol edilemedi."
+                )
+                console.print(
+                    f"[bold yellow]⚠ {failed}/{searches} haber araması başarısız"
+                    f"{timeout_note}.[/bold yellow] {unchecked}",
+                    soft_wrap=True,
+                )
 
     show_sector = (
         "sector" in selected.columns

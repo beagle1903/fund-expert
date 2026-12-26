@@ -1,4 +1,5 @@
-import { Newspaper } from 'lucide-react';
+import { AlertTriangle, Newspaper } from 'lucide-react';
+import { describeFailedSearches } from '../utils/format.js';
 
 function HitList({ hits }) {
   return (
@@ -16,7 +17,11 @@ function HitList({ hits }) {
 }
 
 export default function NewsResults({ hitsForRender, newsMeta }) {
-  if (!newsMeta?.enabled || newsMeta.total_hits <= 0) {
+  if (!newsMeta?.enabled) {
+    return null;
+  }
+  const failedSearches = describeFailedSearches(newsMeta);
+  if (newsMeta.total_hits <= 0 && !failedSearches) {
     return null;
   }
 
@@ -25,6 +30,21 @@ export default function NewsResults({ hitsForRender, newsMeta }) {
       <h3 className="news-heading">
         <Newspaper size={20} /> News Pass Results
       </h3>
+
+      {failedSearches && (
+        <div className="news-search-warning" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <p>
+            <strong>
+              {failedSearches.summary}
+              {failedSearches.timeoutNote}.
+            </strong>{' '}
+            {failedSearches.allFailed
+              ? 'No fund in this portfolio was checked for negative news.'
+              : 'Funds covered by a failed search were not checked for negative news.'}
+          </p>
+        </div>
+      )}
 
       {Object.keys(hitsForRender || {}).length > 0 && (
         <section className="news-section">

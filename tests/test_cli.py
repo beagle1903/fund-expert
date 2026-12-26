@@ -7,6 +7,7 @@ import pytest
 
 from fundexpert.cli import main, DATA_ROOT
 from fundexpert.data.loader import load_candidates_for_universe
+from fundexpert.news.tavily import NewsSearchTimeout
 from fundexpert.pipeline import PipelineConfig, PipelineResult, run_pipeline
 from fundexpert.ui import ensure_utf8_stdio, prompt_user
 from fundexpert.utils import rules as rules_module
@@ -527,6 +528,30 @@ def test_run_pipeline_news_meta_displaced_empty_when_no_hits(fake_universe_loade
             news_enabled=True, news_api_key="tvly-test"))
     assert res.news_meta["total_hits"] == 0
     assert res.news_meta["displaced"] == []
+    assert res.news_meta["searches_total"] > 0
+    assert res.news_meta["searches_failed"] == 0
+    assert res.news_meta["searches_timed_out"] == 0
+
+
+def test_run_pipeline_reports_failed_news_searches_and_keeps_the_picks(fake_universe_loader):
+    candidates = _load_one("tefas")
+    settings = {
+        "universe": "tefas", "risk_level": "medium", "horizon": "medium",
+        "volume_priority": "medium", "fee_priority": "medium", "momentum_priority": "medium",
+        "n": 2, "max_per_type": 2, "now": datetime(2026, 5, 2),
+    }
+    without_news = run_pipeline(candidates, PipelineConfig(**settings))
+    with patch("fundexpert.news.penalty.query_negative_news",
+               side_effect=NewsSearchTimeout("timed out")):
+        res = run_pipeline(
+            candidates,
+            PipelineConfig(**settings, news_enabled=True, news_api_key="tvly-test"),
+        )
+    assert res.news_meta["total_hits"] == 0
+    assert res.news_meta["searches_total"] > 0
+    assert res.news_meta["searches_failed"] == res.news_meta["searches_total"]
+    assert res.news_meta["searches_timed_out"] == res.news_meta["searches_total"]
+    assert list(res.weighted["fon_kodu"]) == list(without_news.weighted["fon_kodu"])
 
 
 def test_run_pipeline_news_enabled_without_api_key_falls_back_to_quant(

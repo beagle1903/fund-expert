@@ -3,15 +3,16 @@
 Issues per-fund queries like
     "AK PORTFÖY" (soruşturma OR dolandırıcılık OR ...)
 restricted to the last N days, with a small disk cache so repeated runs
-within the TTL skip the network entirely. All errors are fail-soft —
-a network problem returns ``[]`` and logs a warning rather than crashing
-the pipeline. This module is the *only* place fundexpert touches the
-network at runtime.
+within the TTL skip the network entirely. A search that gets no usable
+answer raises ``NewsSearchError``, so it never looks like "no negative
+news"; ``penalty.py`` counts it and the portfolio run goes on. This module
+is the *only* place fundexpert touches the network at runtime.
 """
 
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import logging
 import os
@@ -30,9 +31,17 @@ from fundexpert.utils.text import turkish_lower
 _TAVILY_ENDPOINT = "https://api.tavily.com/search"
 _USER_AGENT = "fundexpert/0.1 (+local)"
 _CACHE_NAME = re.compile(r"[0-9a-f]{64}\.json")
+_MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
 logger = logging.getLogger(__name__)
 
+
+class NewsSearchError(Exception):
+    """A search got no usable answer, which is not the same as finding no news."""
+
+
+class NewsSearchTimeout(NewsSearchError):
+    """The search ran out of time: its own request timeout or the pass deadline."""
 
 
 @dataclass(frozen=True)
@@ -160,11 +169,35 @@ def _write_cache(cache_dir: Path, key: str, hits: list[NewsHit]) -> None:
         logger.info("News cache write failed: %s", e)
 
 
+def _seconds_left(deadline: float | None) -> float:
+    """Seconds until the ``time.monotonic()`` deadline; infinite without one."""
+    return float("inf") if deadline is None else deadline - time.monotonic()
+
+
+def _read_body(resp: http.client.HTTPResponse, deadline: float | None) -> bytes:
+    """Read the response, giving up at the deadline.
+
+    The socket timeout restarts with every received byte, so a server that
+    trickles data would never trip it. ``read1`` returns after each receive,
+    which lets the deadline be checked in between.
+    """
+    body = bytearray()
+    while len(body) < _MAX_RESPONSE_BYTES:
+        if _seconds_left(deadline) <= 0:
+            raise TimeoutError("news pass time limit reached")
+        chunk = resp.read1(_MAX_RESPONSE_BYTES - len(body))
+        if not chunk:
+            break
+        body += chunk
+    return bytes(body)
+
+
 def _post_tavily(query: str, api_key: str, max_age_days: int,
                  max_results: int, timeout_seconds: int,
                  allowed_domains: tuple[str, ...] = (),
-                 keywords: tuple[str, ...] = ()) -> list[NewsHit]:
-    """Single Tavily POST. Raises urllib.error.URLError or json.JSONDecodeError on failure."""
+                 keywords: tuple[str, ...] = (),
+                 deadline: float | None = None) -> list[NewsHit]:
+    """Tavily POST with retries. Raises one of ``_SEARCH_FAILURES`` on failure."""
     payload: dict = {
         "api_key": api_key,
         "query": query,
@@ -190,22 +223,35 @@ def _post_tavily(query: str, api_key: str, max_age_days: int,
     context = ssl.create_default_context()
     max_retries = 2
     for attempt in range(max_retries + 1):
+        seconds_left = _seconds_left(deadline)
+        if seconds_left <= 0:
+            raise TimeoutError("news pass time limit reached")
         try:
-            with urllib.request.urlopen(req, timeout=timeout_seconds, context=context) as resp:
-                raw_data = resp.read(5 * 1024 * 1024)
-                if len(raw_data) == 5 * 1024 * 1024:
+            with urllib.request.urlopen(
+                req, timeout=min(timeout_seconds, seconds_left), context=context
+            ) as resp:
+                raw_data = _read_body(resp, deadline)
+                if len(raw_data) == _MAX_RESPONSE_BYTES:
                     logger.warning("Tavily response exactly 5MB, likely truncated.")
                 data = json.loads(raw_data.decode("utf-8"))
             break
         except urllib.error.HTTPError as e:
-            if e.code in (429, 500, 502, 503, 504) and attempt < max_retries:
-                time.sleep(2 ** attempt)
+            backoff = 2 ** attempt
+            if (
+                e.code in (429, 500, 502, 503, 504)
+                and attempt < max_retries
+                and backoff < _seconds_left(deadline)
+            ):
+                time.sleep(backoff)
                 continue
             raise
-        
+
+    if not isinstance(data, dict) or not isinstance(data.get("results"), list):
+        raise NewsSearchError("response has no result list")
+
     valid_results = []
     lower_keywords = [turkish_lower(k) for k in keywords]
-    for r in data.get("results", []):
+    for r in data["results"]:
         title = r.get("title", "").strip()
         url = r.get("url", "")
         content = r.get("content", "")
@@ -228,6 +274,24 @@ def _post_tavily(query: str, api_key: str, max_age_days: int,
     return valid_results
 
 
+_SEARCH_FAILURES = (
+    OSError,  # includes URLError, HTTPError, TimeoutError and dropped connections
+    http.client.HTTPException,
+    json.JSONDecodeError,
+    UnicodeDecodeError,
+    AttributeError,  # a result item of the wrong shape
+    TypeError,
+    NewsSearchError,
+)
+
+
+def _is_timeout(error: Exception) -> bool:
+    # urllib wraps a timeout while connecting, but not one while reading.
+    return isinstance(error, TimeoutError) or isinstance(
+        getattr(error, "reason", None), TimeoutError
+    )
+
+
 def query_negative_news(
     company_prefix: str,
     keywords: tuple[str, ...],
@@ -239,13 +303,19 @@ def query_negative_news(
     timeout_seconds: int = 10,
     allowed_domains: tuple[str, ...] = (),
     excluded_domain_substrings: tuple[str, ...] = (),
+    deadline: float | None = None,
 ) -> list[NewsHit]:
     """Search Tavily for the company prefix + keyword OR-list.
 
     Returns up to `max_results` hits from the last `max_age_days` days.
-    Empty prefix or empty keywords → ``[]``. Any error (HTTP, JSON,
-    timeout) → ``[]`` with a logged warning. Successful responses are
-    cached on disk under ``cache_dir`` for ``ttl_seconds``.
+    Empty prefix or empty keywords → ``[]``. An empty list always means the
+    search worked and found nothing: any failure (HTTP, JSON, timeout)
+    raises ``NewsSearchError``, or ``NewsSearchTimeout`` when time ran out.
+    Only successful responses are cached on disk, under ``cache_dir`` for
+    ``ttl_seconds``.
+
+    `deadline` is a ``time.monotonic()`` value. Requests, retries and backoff
+    are cut to the time left before it.
 
     `allowed_domains` is forwarded to Tavily as ``include_domains`` —
     server-side restriction to trusted news outlets. Empty tuple → no
@@ -271,11 +341,15 @@ def query_negative_news(
             timeout_seconds=timeout_seconds,
             allowed_domains=allowed_domains,
             keywords=keywords,
+            deadline=deadline,
         )
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
-            json.JSONDecodeError) as e:
-        logger.warning("Haber sorgusu başarısız (%s): %s", company_prefix, e)
-        return []
+    except _SEARCH_FAILURES as e:
+        # After the deadline nobody waits for this search any more, and the
+        # pass reports it itself.
+        if _seconds_left(deadline) > 0:
+            logger.warning("Haber sorgusu başarısız (%s): %s", company_prefix, e)
+        error_type = NewsSearchTimeout if _is_timeout(e) else NewsSearchError
+        raise error_type(str(e)) from e
 
     hits = [h for h in hits if not _is_excluded(h.url, excluded_domain_substrings)]
 

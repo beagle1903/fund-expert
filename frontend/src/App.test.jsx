@@ -51,6 +51,9 @@ const responseBody = {
     key_present: null,
     top_k: null,
     total_hits: 0,
+    searches_total: 0,
+    searches_failed: 0,
+    searches_timed_out: 0,
     displaced: [],
   },
   data_snapshot: {

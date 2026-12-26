@@ -98,6 +98,9 @@ class NewsConfig:
     max_age_days: int = 30
     max_results_per_fund: int = 3
     query_timeout_seconds: int = 10
+    # Limit for the whole pass, retries and backoff included. Searches still
+    # unanswered when it expires count as timed out.
+    total_time_limit_seconds: float = 30.0
     negative_news_keywords: tuple[str, ...] = (
         "soruşturma", "dolandırıcılık", "iflas", "dava",
         "ceza", "fesih", "suspansiyon", "kapatma", "şikayet",

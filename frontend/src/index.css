@@ -1103,6 +1103,10 @@ tbody tr:hover {
   color: var(--text-secondary);
 }
 
+.stat-note-warning {
+  color: var(--warning);
+}
+
 .charts-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1112,6 +1116,7 @@ tbody tr:hover {
 .app-title,
 .news-heading,
 .portfolio-warning,
+.news-search-warning,
 .checkbox-control,
 .dropped-news-header {
   display: flex;
@@ -1182,13 +1187,22 @@ tbody tr:hover {
   color: var(--text-secondary);
 }
 
-.portfolio-warning {
+.portfolio-warning,
+.news-search-warning {
   gap: 8px;
   background: rgba(255, 184, 108, 0.1);
   color: var(--warning);
   padding: 12px;
   border-radius: 8px;
   margin-bottom: 16px;
+}
+
+.news-search-warning p {
+  margin: 0;
+}
+
+.news-search-warning svg {
+  flex-shrink: 0;
 }
 
 .portfolio-selection {

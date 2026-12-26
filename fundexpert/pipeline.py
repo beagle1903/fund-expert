@@ -22,7 +22,7 @@ from fundexpert.config import (
     resolve_diversification_caps,
 )
 from fundexpert.llm.picker import llm_pick
-from fundexpert.news.penalty import apply_negative_news_penalty
+from fundexpert.news.penalty import NewsSearchCounts, apply_negative_news_penalty
 from fundexpert.scoring.horizon import apply_horizon
 from fundexpert.scoring.score import score_candidates
 from fundexpert.news.report import compute_displaced_funds
@@ -88,7 +88,8 @@ def run_pipeline(
     top-K candidates (K = NEWS_QUERY_TOP_K_MULTIPLIER * n) and returns
     matched articles for any of the *finally-picked* funds; `news_meta`
     carries metadata about the pass (key_present, top_k, total_hits,
-    displaced).
+    searches_total, searches_failed, searches_timed_out, displaced). The
+    `searches_*` values count searches, not funds; see NewsSearchCounts.
     """
     if config.universe not in ("tefas", "befas"):
         raise ValueError(
@@ -145,9 +146,10 @@ def run_pipeline(
     # subtract a fixed penalty for any with negative-news hits. Penalty is
     # applied *before* pick_top so picks actually shift.
     hits_by_code: dict[str, list] = {}
+    search_counts = NewsSearchCounts()
     scored_pre = scored  # snapshot for counterfactual pick_top
     if config.news_enabled:
-        scored, hits_by_code = apply_negative_news_penalty(
+        scored, hits_by_code, search_counts = apply_negative_news_penalty(
             scored,
             top_k=config.n * config.news_config.query_top_k_multiplier,
             api_key=config.news_api_key,
@@ -250,6 +252,9 @@ def run_pipeline(
             "key_present": bool(config.news_api_key),
             "top_k": config.news_config.query_top_k_multiplier * config.n,
             "total_hits": len(hits_by_code),
+            "searches_total": search_counts.total,
+            "searches_failed": search_counts.failed,
+            "searches_timed_out": search_counts.timed_out,
             "displaced": displaced,
         }
 

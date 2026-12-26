@@ -128,6 +128,40 @@ def test_render_header_news_line_zero_hits(capsys):
     assert "portföy değişmedi" not in out
 
 
+def test_render_clean_news_pass_has_no_failure_line(capsys):
+    news_meta = {"enabled": True, "key_present": True, "top_k": 24, "total_hits": 0,
+                 "searches_total": 12, "searches_failed": 0, "searches_timed_out": 0,
+                 "displaced": []}
+    render_portfolio(_selected(), _header(), news=None, news_meta=news_meta)
+    out = capsys.readouterr().out
+    assert "0 fonda olumsuz haber" in out
+    assert "başarısız" not in out
+
+
+def test_render_news_pass_where_every_search_failed(capsys):
+    news_meta = {"enabled": True, "key_present": True, "top_k": 24, "total_hits": 0,
+                 "searches_total": 12, "searches_failed": 12, "searches_timed_out": 0,
+                 "displaced": []}
+    render_portfolio(_selected(), _header(), news=None, news_meta=news_meta)
+    out = capsys.readouterr().out
+    assert "Haber taraması: başarısız" in out
+    assert "12/12 haber araması başarısız." in out
+    assert "Hiçbir fon olumsuz haber için kontrol edilemedi." in out
+    assert "0 fonda olumsuz haber" not in out
+
+
+def test_render_news_pass_where_some_searches_failed(capsys):
+    news_meta = {"enabled": True, "key_present": True, "top_k": 24, "total_hits": 0,
+                 "searches_total": 12, "searches_failed": 5, "searches_timed_out": 3,
+                 "displaced": []}
+    render_portfolio(_selected(), _header(), news=None, news_meta=news_meta)
+    out = capsys.readouterr().out
+    assert "Haber taraması: aktif" in out
+    assert "0 fonda olumsuz haber" in out
+    assert "5/12 haber araması başarısız (3 zaman aşımı)." in out
+    assert "Hiçbir fon" not in out
+
+
 def test_render_header_news_line_hits_but_picks_unchanged(capsys):
     news_meta = {"enabled": True, "key_present": True, "top_k": 24,
                  "total_hits": 3, "displaced": []}

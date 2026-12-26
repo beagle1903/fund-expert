@@ -277,6 +277,11 @@ class NewsMetaResponse(BaseModel):
     key_present: bool | None = None
     top_k: int | None = None
     total_hits: int = 0
+    # Searches, not funds: one search covers every fund of the same company.
+    # searches_failed includes searches_timed_out.
+    searches_total: int = 0
+    searches_failed: int = 0
+    searches_timed_out: int = 0
     displaced: list[DisplacedFundResponse] = Field(default_factory=list)
 
 

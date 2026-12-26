@@ -3,6 +3,7 @@ from datetime import datetime
 import fundexpert.pipeline as pipeline
 from fundexpert.data.loader import load_universe
 from fundexpert.data.merge import merge_universe
+from fundexpert.news.penalty import NewsSearchCounts
 from fundexpert.pipeline import PipelineConfig, run_pipeline
 
 
@@ -89,7 +90,7 @@ def test_news_counterfactual_uses_resolved_relaxed_caps(fixtures_dir, monkeypatc
 
     def fake_penalty(scored, **kwargs):
         hit = type("Hit", (), {"to_render_dict": lambda self: {}})()
-        return scored, {str(scored.iloc[0]["fon_kodu"]): [hit]}
+        return scored, {str(scored.iloc[0]["fon_kodu"]): [hit]}, NewsSearchCounts()
 
     def fake_displaced(**kwargs):
         captured.update(kwargs)
