@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from fundexpert import config
+from fundexpert import config, ui
 from fundexpert.pipeline import PipelineConfig
 
 
@@ -49,6 +49,11 @@ def test_default_pipeline_config_uses_the_isolated_news_cache(tmp_path):
         fee_priority="medium", momentum_priority="medium", n=8, now=datetime(2026, 5, 2),
     )
     assert run.news_config.cache_dir == tmp_path / "news_cache"
+
+
+def test_last_run_answers_use_the_isolated_file(tmp_path):
+    """Guards the conftest patch: a CLI test must never overwrite the user's saved answers."""
+    assert ui.LAST_RUN_FILE == tmp_path / "state" / "last.json"
 
 
 @pytest.mark.parametrize(
