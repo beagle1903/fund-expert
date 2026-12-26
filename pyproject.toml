@@ -19,6 +19,8 @@ dependencies = [
 web = [
     "fastapi>=0.141.1,<1",
     "pydantic>=2.13,<3",
+    # Before 1.9, TrustedHostMiddleware refuses "LOCALHOST"; before 1.7, "[::1]" too.
+    "starlette>=1.9,<2",
     "uvicorn>=0.52.1,<1",
 ]
 dev = [
