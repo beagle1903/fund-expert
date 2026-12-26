@@ -15,7 +15,7 @@ diversification caps and assigns weights in 5% units.
 | Web Run Settings | Selection Rules | Build Plugin Profile |
 | --- | --- | --- |
 | [![Web Run Settings dialog](docs/screenshots/web-run-settings.png)](docs/screenshots/web-run-settings.png) | [![Selection Rules editor](docs/screenshots/selection-rules.png)](docs/screenshots/selection-rules.png) | [![Build Plugin Profile editor](docs/screenshots/build-plugin-profile.png)](docs/screenshots/build-plugin-profile.png) |
-| Universe, founder, risk/horizon, and scoring priorities for the next dashboard run. | Ordered strategy, sector, and exclusion keywords saved to `fundexpert/rules.json`. | The personal profile read by `fund-expert:build-fund-portfolio`. |
+| Universe, founder, risk/horizon, and scoring priorities for the next dashboard run. | Ordered strategy, sector, and exclusion keywords. Edits are saved to `~/.fundexpert/selection_rules.json`. | The personal profile read by `fund-expert:build-fund-portfolio`. |
 
 ## Setup
 
@@ -140,9 +140,37 @@ Open `http://127.0.0.1:5173`. Vite proxies `/api` to the local FastAPI server.
 
 Use **Edit Selection Rules** in the control panel to manage ordered strategy
 keywords, sector keywords, and whole-word exclusions without editing JSON by
-hand. Saving validates duplicate/blank values, atomically updates
-`fundexpert/rules.json`, preserves internal name-cleanup expressions, and
-rebuilds the visible portfolio from the existing data snapshot.
+hand. Saving validates duplicate/blank values, atomically writes your edits to
+`~/.fundexpert/selection_rules.json`, and rebuilds the visible portfolio from
+the existing data snapshot. The CLI uses the same rules.
+
+The defaults ship with the package in `fundexpert/rules.json` and are never
+changed at run time. Only the sections you edited (strategies, sectors,
+exclusions) are saved, and each replaces its default section as a whole; the
+others keep following the defaults. **Reset to defaults** discards your edits
+after a confirmation. If the saved file is damaged, the API and the CLI report
+it and do not run with other rules: fix the file, reset it in the editor, or
+delete it.
+
+### Rules edited before they moved
+
+Earlier versions saved the editor's changes into the tracked
+`fundexpert/rules.json`. If `git status` lists that file as modified, move your
+rules to the new place, preferably before you pull. If
+`~/.fundexpert/selection_rules.json` already exists, you have saved rules since;
+do not replace it, and re-enter the old changes in the editor instead.
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\.fundexpert" | Out-Null
+Copy-Item fundexpert\rules.json "$HOME\.fundexpert\selection_rules.json"
+git restore fundexpert/rules.json
+git pull
+```
+
+Then open **Edit Selection Rules**, check the rules, and choose **Save &
+Rebuild** once. That drops the sections that equal the current defaults from the
+copy, so they follow future defaults. Changes to `cleanup_rules` are not carried over;
+those always come from the package.
 
 Use **Build Plugin Profile** to edit the complete English profile consumed by
 `fund-expert:build-fund-portfolio`. The editor validates the plugin's schema,
@@ -178,12 +206,15 @@ and uses the quantitative portfolio unchanged.
   atomically replaces the personal `profiles/default.json`.
 - `GET /api/selection-rules` returns the editable strategy, sector, and
   exclusion criteria in a UI-friendly shape.
-- `PUT /api/selection-rules` validates and atomically saves those criteria;
-  ordered rules retain first-match priority and internal cleanup rules are not
-  exposed or overwritten.
+- `PUT /api/selection-rules` validates those criteria and atomically saves the
+  lists that differ from the defaults; ordered rules retain first-match priority
+  and internal cleanup rules are not exposed or overwritten.
+- `DELETE /api/selection-rules` discards the saved edits, even from a damaged
+  file, and returns the defaults.
 
 Invalid request values return `422`. Unavailable or invalid data returns a safe
-`503 DATA_UNAVAILABLE`.
+`503 DATA_UNAVAILABLE`. A damaged selection-rules file returns
+`503 USER_RULES_INVALID`, also from `POST /api/generate`.
 
 ## Verification
 

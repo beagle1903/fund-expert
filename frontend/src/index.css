@@ -333,7 +333,8 @@ input[type="number"]:focus,
   transition: var(--transition);
 }
 
-.icon-button.danger {
+.icon-button.danger,
+.btn-secondary.danger {
   color: var(--danger);
 }
 
@@ -381,7 +382,8 @@ input[type="number"]:focus,
 
 .rules-editor-header p,
 .rules-list-header p,
-.rules-editor-footer > span {
+.rules-editor-footer > span,
+.rules-editor-footer > p {
   margin: 0;
   color: var(--text-secondary);
   font-size: 0.88rem;
@@ -519,7 +521,14 @@ input[type="number"]:focus,
   background: rgba(0, 0, 0, 0.16);
 }
 
+.rules-editor-footer > span,
+.rules-editor-footer > p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .rules-editor-footer > div {
+  flex-shrink: 0;
   gap: 10px;
 }
 

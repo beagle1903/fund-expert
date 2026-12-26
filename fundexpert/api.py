@@ -52,7 +52,19 @@ from fundexpert.fund_scope import FundScopeUnavailableError, filter_by_fund_scop
 from fundexpert.history.store import save_run
 from fundexpert.llm.client import LLMError, api_key_from_env, provider_spec
 from fundexpert.pipeline import PipelineConfig, run_pipeline
-from fundexpert.utils.rules import get_editable_rules, save_editable_rules
+from fundexpert.utils.rules import (
+    CATEGORY_PATTERN,
+    MAX_CATEGORY_LENGTH,
+    MAX_CLASSIFICATION_RULES,
+    MAX_EXCLUSION_RULES,
+    MAX_KEYWORD_LENGTH,
+    RulesError,
+    UserRulesInvalidError,
+    get_editable_rules,
+    reload_rules,
+    reset_editable_rules,
+    save_editable_rules,
+)
 from fundexpert.utils.text import turkish_lower
 
 logger = logging.getLogger(__name__)
@@ -174,8 +186,10 @@ class FoundersResponse(BaseModel):
 class ClassificationRule(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    keyword: str = Field(min_length=1, max_length=120)
-    category: str = Field(min_length=1, max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
+    keyword: str = Field(min_length=1, max_length=MAX_KEYWORD_LENGTH)
+    category: str = Field(
+        min_length=1, max_length=MAX_CATEGORY_LENGTH, pattern=CATEGORY_PATTERN
+    )
 
     @field_validator("keyword")
     @classmethod
@@ -189,9 +203,9 @@ class ClassificationRule(BaseModel):
 class SelectionRules(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    bucket_rules: list[ClassificationRule] = Field(max_length=200)
-    sector_rules: list[ClassificationRule] = Field(max_length=200)
-    exclusion_rules: list[str] = Field(max_length=100)
+    bucket_rules: list[ClassificationRule] = Field(max_length=MAX_CLASSIFICATION_RULES)
+    sector_rules: list[ClassificationRule] = Field(max_length=MAX_CLASSIFICATION_RULES)
+    exclusion_rules: list[str] = Field(max_length=MAX_EXCLUSION_RULES)
 
     @field_validator("exclusion_rules")
     @classmethod
@@ -199,6 +213,10 @@ class SelectionRules(BaseModel):
         normalized = [value.strip() for value in values]
         if any(not value for value in normalized):
             raise ValueError("Exclusion keywords cannot be blank.")
+        if any(len(value) > MAX_KEYWORD_LENGTH for value in normalized):
+            raise ValueError(
+                f"Exclusion keywords can have at most {MAX_KEYWORD_LENGTH} characters."
+            )
         return normalized
 
     @model_validator(mode="after")
@@ -549,19 +567,31 @@ def get_founders(
     )
 
 
+def _rules_http_error(exc: Exception) -> HTTPException:
+    logger.warning("Selection rules are unavailable.", exc_info=exc)
+    if isinstance(exc, UserRulesInvalidError):
+        detail = {
+            "code": "USER_RULES_INVALID",
+            "message": (
+                "Your saved selection rules (~/.fundexpert/selection_rules.json) "
+                f"are damaged. {exc} Fix the file, or reset to the defaults "
+                "in Edit Selection Rules."
+            ),
+        }
+    else:
+        detail = {
+            "code": "RULES_UNAVAILABLE",
+            "message": "Selection rules are unavailable or invalid.",
+        }
+    return HTTPException(status_code=503, detail=detail)
+
+
 @app.get("/api/selection-rules", response_model=SelectionRules)
 def get_selection_rules() -> SelectionRules:
     try:
         return _project_selection_rules(get_editable_rules())
-    except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
-        logger.warning("Selection rules are unavailable.", exc_info=True)
-        raise HTTPException(
-            status_code=503,
-            detail={
-                "code": "RULES_UNAVAILABLE",
-                "message": "Selection rules are unavailable or invalid.",
-            },
-        ) from exc
+    except (RulesError, ValueError, TypeError) as exc:
+        raise _rules_http_error(exc) from exc
 
 
 @app.get("/api/build-profile", response_model=BuildProfileResponse)
@@ -613,13 +643,35 @@ def update_selection_rules(req: SelectionRules) -> SelectionRules:
     try:
         save_editable_rules(_serialize_selection_rules(req))
         return _project_selection_rules(get_editable_rules())
-    except (OSError, UnicodeError, ValueError, TypeError, KeyError) as exc:
+    except RulesError as exc:
+        raise _rules_http_error(exc) from exc
+    except (OSError, ValueError, TypeError) as exc:
         logger.exception("Selection rules could not be saved.")
         raise HTTPException(
             status_code=500,
             detail={
                 "code": "RULES_SAVE_FAILED",
                 "message": "Selection rules could not be saved.",
+            },
+        ) from exc
+
+
+@app.delete("/api/selection-rules", response_model=SelectionRules)
+def reset_selection_rules() -> SelectionRules:
+    """Discard the user's rule edits and return the defaults."""
+
+    try:
+        reset_editable_rules()
+        return _project_selection_rules(get_editable_rules())
+    except RulesError as exc:
+        raise _rules_http_error(exc) from exc
+    except (OSError, ValueError, TypeError) as exc:
+        logger.exception("Selection rules could not be reset.")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "RULES_RESET_FAILED",
+                "message": "Selection rules could not be reset.",
             },
         ) from exc
 
@@ -636,6 +688,12 @@ def generate_portfolio(req: GenerateRequest) -> GenerateResponse:
                 LLMError.KEY_MISSING,
                 f"{spec.label} needs an API key in the {spec.api_key_env} environment variable.",
             ))
+
+    # Also before any refresh: a run must not fall back to other rules.
+    try:
+        reload_rules()
+    except RulesError as exc:
+        raise _rules_http_error(exc) from exc
 
     if req.refresh_data:
         _refresh_data(req.universe)

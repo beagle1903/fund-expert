@@ -1,8 +1,9 @@
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code = null) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -80,7 +81,11 @@ async function requestJson(url, options = {}) {
   }
 
   if (!response.ok) {
-    throw new ApiError(extractApiError(payload, response), response.status);
+    throw new ApiError(
+      extractApiError(payload, response),
+      response.status,
+      payload?.detail?.code,
+    );
   }
   return payload;
 }
@@ -96,6 +101,10 @@ export function updateSelectionRules(rules, { signal } = {}) {
     body: JSON.stringify(rules),
     signal,
   });
+}
+
+export function resetSelectionRules({ signal } = {}) {
+  return requestJson('/api/selection-rules', { method: 'DELETE', signal });
 }
 
 export function getBuildProfile({ signal } = {}) {

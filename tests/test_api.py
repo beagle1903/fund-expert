@@ -41,16 +41,9 @@ def client(fixtures_dir, tmp_path, monkeypatch):
 
 
 @pytest.fixture
-def isolated_rules_file(tmp_path, monkeypatch):
-    path = tmp_path / "rules.json"
-    path.write_text(
-        rules_module.RULES_FILE.read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
-    monkeypatch.setattr(rules_module, "RULES_FILE", path)
-    rules_module.clear_rules_cache()
-    yield path
-    rules_module.clear_rules_cache()
+def user_rules_file():
+    """The per-test user file that conftest points the rules module at."""
+    return rules_module.SELECTION_RULES_FILE
 
 
 def test_generate_returns_projected_contract_and_snapshot(client):
@@ -206,9 +199,7 @@ def _keyword_index(rules: list[dict[str, str]]) -> dict[str, int]:
     return {rule["keyword"]: index for index, rule in enumerate(rules)}
 
 
-def test_selection_rules_endpoint_projects_editable_rules(
-    client, isolated_rules_file
-):
+def test_selection_rules_endpoint_projects_editable_rules(client):
     response = client.get("/api/selection-rules")
 
     assert response.status_code == 200
@@ -225,9 +216,7 @@ def test_selection_rules_endpoint_projects_editable_rules(
     assert "cleanup_rules" not in body
 
 
-def test_selection_rules_keep_live_keyword_priority(
-    client, isolated_rules_file
-):
+def test_selection_rules_keep_live_keyword_priority(client):
     """Specific asset-class and sector keywords stay ahead of the audited fallbacks."""
     response = client.get("/api/selection-rules")
 
@@ -266,8 +255,7 @@ def test_selection_rules_keep_live_keyword_priority(
     assert body["sector_rules"][sector["TEMETTÜ"]]["category"] == "dividend"
     assert body["exclusion_rules"] == ["OKS"]
 
-    saved = json.loads(isolated_rules_file.read_text(encoding="utf-8"))
-    assert "QNB SAĞLIK HAYAT" in next(iter(saved["cleanup_rules"]))
+    assert "QNB SAĞLIK HAYAT" in next(iter(rules_module.get_cleanup_rules()))
 
 
 def test_build_profile_endpoint_reads_and_saves_plugin_profile(
@@ -349,10 +337,11 @@ def test_build_profile_endpoint_returns_safe_write_error(client, monkeypatch):
     assert "sensitive path" not in response.text
 
 
-def test_selection_rules_update_is_atomic_and_preserves_cleanup_rules(
-    client, isolated_rules_file
+def test_selection_rules_update_writes_the_user_file_and_not_the_package(
+    client, user_rules_file
 ):
-    original = json.loads(isolated_rules_file.read_text(encoding="utf-8"))
+    packaged = rules_module.DEFAULT_RULES_FILE.read_bytes()
+    cleanup = rules_module.get_cleanup_rules()
     payload = {
         "bucket_rules": [
             {"keyword": "YENİ STRATEJİ", "category": "custom_strategy"},
@@ -367,18 +356,107 @@ def test_selection_rules_update_is_atomic_and_preserves_cleanup_rules(
 
     assert response.status_code == 200
     assert response.json() == payload
-    saved = json.loads(isolated_rules_file.read_text(encoding="utf-8"))
-    assert saved["bucket_rules"] == [["YENİ STRATEJİ", "custom_strategy"]]
-    assert saved["sector_rules"] == [["UZAY", "space"]]
-    assert saved["exclusion_rules"] == ["OKS", "KAPALI"]
-    assert saved["cleanup_rules"] == original["cleanup_rules"]
+    assert client.get("/api/selection-rules").json() == payload
+    assert json.loads(user_rules_file.read_text(encoding="utf-8")) == {
+        "bucket_rules": [["YENİ STRATEJİ", "custom_strategy"]],
+        "sector_rules": [["UZAY", "space"]],
+        "exclusion_rules": ["OKS", "KAPALI"],
+    }
+    assert rules_module.DEFAULT_RULES_FILE.read_bytes() == packaged
+    assert rules_module.get_cleanup_rules() == cleanup
     assert rules_module.get_bucket_rules() == (
         ("YENİ STRATEJİ", "custom_strategy"),
     )
 
 
+def test_selection_rules_update_without_edits_saves_nothing(client, user_rules_file):
+    """The defaults survive the round trip, so an untouched list is never pinned."""
+    payload = client.get("/api/selection-rules").json()
+
+    response = client.put("/api/selection-rules", json=payload)
+
+    assert response.status_code == 200
+    assert not user_rules_file.exists()
+
+
+def test_selection_rules_reset_returns_the_defaults(client, user_rules_file):
+    defaults = client.get("/api/selection-rules").json()
+    client.put("/api/selection-rules", json={**defaults, "exclusion_rules": ["KAPALI"]})
+    assert rules_module.get_exclusion_rules() == ("KAPALI",)
+
+    response = client.delete("/api/selection-rules")
+
+    assert response.status_code == 200
+    assert response.json() == defaults
+    assert client.get("/api/selection-rules").json() == defaults
+    assert not user_rules_file.exists()
+    assert rules_module.get_exclusion_rules() == ("OKS",)
+
+
+def test_damaged_user_rules_are_reported_and_only_reset_replaces_them(
+    client, user_rules_file, monkeypatch
+):
+    defaults = client.get("/api/selection-rules").json()
+    # A run fills the rule caches; the damage below must still be noticed.
+    assert client.post("/api/generate", json={"universe": "tefas"}).status_code == 200
+    user_rules_file.parent.mkdir(parents=True)
+    user_rules_file.write_text('{"bucket_rules": [', encoding="utf-8")
+    refreshed = []
+    monkeypatch.setattr(api, "_refresh_data", refreshed.append)
+
+    responses = [
+        client.get("/api/selection-rules"),
+        client.put("/api/selection-rules", json=defaults),
+        client.post("/api/generate", json={"universe": "tefas", "refresh_data": True}),
+    ]
+
+    for response in responses:
+        assert response.status_code == 503
+        detail = response.json()["detail"]
+        assert detail["code"] == "USER_RULES_INVALID"
+        assert "~/.fundexpert/selection_rules.json" in detail["message"]
+        assert "not valid UTF-8 JSON" in detail["message"]
+        assert str(user_rules_file.parent) not in response.text
+    assert refreshed == []
+    assert user_rules_file.read_text(encoding="utf-8") == '{"bucket_rules": ['
+
+    assert client.delete("/api/selection-rules").json() == defaults
+    assert client.post("/api/generate", json={"universe": "tefas"}).status_code == 200
+
+
+def test_unreadable_default_rules_are_not_blamed_on_the_user(
+    client, user_rules_file, monkeypatch, tmp_path
+):
+    payload = client.get("/api/selection-rules").json()
+    client.put("/api/selection-rules", json={**payload, "exclusion_rules": ["KAPALI"]})
+    monkeypatch.setattr(rules_module, "DEFAULT_RULES_FILE", tmp_path / "missing.json")
+
+    for response in (
+        client.get("/api/selection-rules"),
+        client.delete("/api/selection-rules"),
+        client.post("/api/generate", json={"universe": "tefas"}),
+    ):
+        assert response.status_code == 503
+        assert response.json()["detail"]["code"] == "RULES_UNAVAILABLE"
+    # Reset has nothing to go back to, so it keeps the edits.
+    assert user_rules_file.exists()
+
+
+def test_selection_rules_reset_returns_safe_delete_error(client, monkeypatch):
+    def fail():
+        raise OSError("sensitive path")
+
+    monkeypatch.setattr(api, "reset_editable_rules", fail)
+
+    response = client.delete("/api/selection-rules")
+
+    assert response.status_code == 500
+    assert response.json()["detail"]["code"] == "RULES_RESET_FAILED"
+    assert "sensitive path" not in response.text
+
+
 def test_selection_rules_update_rejects_duplicate_keywords(
-    client, isolated_rules_file
+    client, user_rules_file
 ):
     payload = {
         "bucket_rules": [
@@ -393,10 +471,24 @@ def test_selection_rules_update_rejects_duplicate_keywords(
 
     assert response.status_code == 422
     assert "Duplicate strategy keywords" in response.text
+    assert not user_rules_file.exists()
+
+
+def test_selection_rules_update_rejects_an_exclusion_the_file_could_not_hold(
+    client, user_rules_file
+):
+    payload = client.get("/api/selection-rules").json()
+    payload["exclusion_rules"] = ["X" * (rules_module.MAX_KEYWORD_LENGTH + 1)]
+
+    response = client.put("/api/selection-rules", json=payload)
+
+    assert response.status_code == 422
+    assert "at most 120 characters" in response.text
+    assert not user_rules_file.exists()
 
 
 def test_selection_rules_update_returns_safe_write_error(
-    client, isolated_rules_file, monkeypatch
+    client, monkeypatch
 ):
     monkeypatch.setattr(
         api,

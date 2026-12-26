@@ -9,6 +9,7 @@ from fundexpert.cli import main, DATA_ROOT
 from fundexpert.data.loader import load_candidates_for_universe
 from fundexpert.pipeline import PipelineConfig, PipelineResult, run_pipeline
 from fundexpert.ui import ensure_utf8_stdio, prompt_user
+from fundexpert.utils import rules as rules_module
 
 
 def _load_one(universe):
@@ -900,3 +901,31 @@ def test_main_reports_failed_refresh_and_generates_nothing(monkeypatch, capsys):
     assert "Veri yenileme başarısız (TEFAS): TEFAS export is unavailable." in err
     assert "--refresh ile" not in err
     assert ran == []
+
+
+@pytest.mark.parametrize("damaged_file", ["user", "defaults"])
+def test_main_stops_before_the_prompts_when_the_rules_are_unusable(
+    monkeypatch, capsys, tmp_path, damaged_file
+):
+    if damaged_file == "user":
+        path = rules_module.SELECTION_RULES_FILE
+        path.parent.mkdir(parents=True)
+        expected = "Kayıtlı seçim kuralları bozuk"
+        monkeypatch.setattr("fundexpert.cli.SELECTION_RULES_FILE", path)
+    else:
+        path = tmp_path / "rules.json"
+        monkeypatch.setattr(rules_module, "DEFAULT_RULES_FILE", path)
+        expected = "Seçim kuralları okunamadı"
+    path.write_text("{", encoding="utf-8")
+    monkeypatch.setattr("sys.argv", ["fundexpert", "--refresh"])
+
+    with patch("fundexpert.cli.prompt_user") as prompt, \
+         patch("fundexpert.cli.refresh_universe") as refresh:
+        assert main() == 2
+
+    prompt.assert_not_called()
+    refresh.assert_not_called()
+    error = capsys.readouterr().err
+    assert expected in error
+    assert (str(path) in error) == (damaged_file == "user")
+    assert path.read_text(encoding="utf-8") == "{"

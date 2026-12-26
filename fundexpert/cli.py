@@ -11,6 +11,7 @@ from fundexpert.config import (
     HISTORY_DIR,
     LEGACY_FUND_SCOPE,
     NEWS_API_KEY_ENV,
+    SELECTION_RULES_FILE,
     LLMConfig,
 )
 from fundexpert.data.loader import load_candidates_for_universe
@@ -24,6 +25,7 @@ from fundexpert.pipeline import run_pipeline, PipelineConfig
 from fundexpert.render.diff import render_diff
 from fundexpert.render.table import render_portfolio
 from fundexpert.ui import ensure_utf8_stdio, load_last_run_state, prompt_user, save_last_run_state
+from fundexpert.utils.rules import RulesError, UserRulesInvalidError, reload_rules
 
 
 class _CliDataError(RuntimeError):
@@ -105,6 +107,19 @@ def main() -> int:
                 file=sys.stderr,
             )
             return 2
+
+    try:
+        reload_rules()
+    except UserRulesInvalidError as exc:
+        print(
+            f"Kayıtlı seçim kuralları bozuk ({SELECTION_RULES_FILE}): {exc} "
+            "Dosyayı düzeltin veya varsayılan kurallara dönmek için silin.",
+            file=sys.stderr,
+        )
+        return 2
+    except RulesError as exc:
+        print(f"Seçim kuralları okunamadı: {exc}", file=sys.stderr)
+        return 2
 
     investor_type = "qualified" if args.qualified_investor else "retail"
     now = datetime.now()
