@@ -8,8 +8,6 @@ from rich.console import Console
 from rich.markup import escape
 from rich.table import Table
 
-from fundexpert.config import NEGATIVE_NEWS_PENALTY
-
 
 def _format_contributions(row: pd.Series) -> str:
     return (
@@ -160,7 +158,7 @@ def render_portfolio(
         fon_kodu_raw = str(r["fon_kodu"])
         fon_kodu_cell = escape(f"{fon_kodu_raw} 📰") if is_penalized else escape(fon_kodu_raw)
         score_cell = (
-            f"{r['score']:.2f} (−{NEGATIVE_NEWS_PENALTY:.2f})"
+            f"{r['score']:.2f} (−{r['news_penalty']:.2f})"
             if is_penalized
             else f"{r['score']:.2f}"
         )

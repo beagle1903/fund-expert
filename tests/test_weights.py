@@ -1,4 +1,5 @@
 import pandas as pd
+import pytest
 from hypothesis import given, strategies as st
 from hypothesis.extra.pandas import column, data_frames
 
@@ -75,18 +76,14 @@ def test_handles_empty_dataframe():
     assert "display_weight_pct" in out.columns
 
 
-def test_handles_n_greater_than_20():
+def test_rejects_more_funds_than_the_5_percent_floor_allows():
     df = pd.DataFrame({
-        "fon_kodu": [f"F{i}" for i in range(25)],
-        "score":    [0.5] * 25,
+        "fon_kodu": [f"F{i}" for i in range(21)],
+        "score":    [0.5] * 21,
     })
-    out = compute_weights(df, DEFAULT_SELECTION_CONFIG)
-    weights = out["display_weight_pct"].tolist()
-    assert sum(weights) == 100
-    assert all(int(w) % 5 == 0 for w in weights)
-    assert len(weights) == 25
-    assert weights.count(5) == 20
-    assert weights.count(0) == 5
+    with pytest.raises(ValueError, match="Cannot weight 21 funds.*at most 20 fit"):
+        compute_weights(df, DEFAULT_SELECTION_CONFIG)
+
 
 @given(
     df=data_frames(

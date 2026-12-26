@@ -8,9 +8,9 @@ from typing import Any
 
 from fundexpert.config import (
     DATA_ROOT,
+    DEFAULT_NEWS_CONFIG,
     HISTORY_DIR,
     LEGACY_FUND_SCOPE,
-    NEWS_API_KEY_ENV,
     SELECTION_RULES_FILE,
     LLMConfig,
 )
@@ -37,7 +37,6 @@ def _cap_value(value: str) -> int:
     if not 1 <= parsed <= 20:
         raise argparse.ArgumentTypeError("cap must be between 1 and 20")
     return parsed
-
 
 
 def main() -> int:
@@ -178,7 +177,7 @@ def main() -> int:
         return 130
     save_last_run_state(answers)
 
-    news_api_key = os.environ.get(NEWS_API_KEY_ENV) if args.news else None
+    news_api_key = os.environ.get(DEFAULT_NEWS_CONFIG.api_key_env) if args.news else None
 
     universes_to_run = (
         ["tefas", "befas"] if answers["universe"] == "both" else [answers["universe"]]
@@ -247,6 +246,7 @@ def main() -> int:
             else:
                 render_diff(result.weighted, previous_run)
     return 0
+
 
 if __name__ == "__main__":
     sys.exit(main())

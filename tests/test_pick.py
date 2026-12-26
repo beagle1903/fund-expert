@@ -13,24 +13,25 @@ def scored():
     return pd.DataFrame({
         "fon_kodu":  ["A", "B", "C", "D", "E", "F"],
         "strategy":  ["X", "X", "X", "Y", "Y", "Z"],
+        "sector":    ["diversified"] * 6,
         "score":     [0.9, 0.85, 0.8, 0.7, 0.6, 0.5],
     })
 
 
 def test_pick_top_returns_n_when_cap_allows(scored):
-    out, warning = pick_top(scored, n=3, max_per_type=2)
+    out, warning = pick_top(scored, n=3, max_per_type=2, max_per_sector=2)
     assert list(out["fon_kodu"]) == ["A", "B", "D"]
     assert warning is None
 
 
 def test_pick_top_respects_cap_and_skips_capped_types(scored):
-    out, warning = pick_top(scored, n=4, max_per_type=2)
+    out, warning = pick_top(scored, n=4, max_per_type=2, max_per_sector=2)
     assert list(out["fon_kodu"]) == ["A", "B", "D", "E"]
     assert warning is None
 
 
 def test_pick_top_returns_partial_with_warning_when_cap_blocks(scored):
-    out, warning = pick_top(scored, n=5, max_per_type=1)
+    out, warning = pick_top(scored, n=5, max_per_type=1, max_per_sector=1)
     assert list(out["fon_kodu"]) == ["A", "D", "F"]
     assert warning is not None
     assert "3 of requested 5" in warning
@@ -38,12 +39,12 @@ def test_pick_top_returns_partial_with_warning_when_cap_blocks(scored):
 
 def test_pick_top_raises_value_error_if_n_gt_20(scored):
     with pytest.raises(ValueError, match="Cannot pick more than 20 funds due to weight granularity constraints."):
-        pick_top(scored, n=21, max_per_type=2)
+        pick_top(scored, n=21, max_per_type=2, max_per_sector=2)
 
 
 def test_pick_top_returns_empty_when_pool_empty():
-    empty = pd.DataFrame(columns=["fon_kodu", "strategy", "score"])
-    out, warning = pick_top(empty, n=3, max_per_type=2)
+    empty = pd.DataFrame(columns=["fon_kodu", "strategy", "sector", "score"])
+    out, warning = pick_top(empty, n=3, max_per_type=2, max_per_sector=2)
     assert len(out) == 0
     assert warning is not None
 
@@ -59,9 +60,10 @@ def test_pick_top_caps_on_strategy_not_umbrella():
         "fon_kodu":      ["RRP", "PIP", "TLV", "YIK", "ZBJ", "OSD"],
         "umbrella_type": ["Katılım", "Serbest", "Katılım", "Serbest", "Para Piyasası", "Borçlanma"],
         "strategy":      ["money_market"] * 5 + ["debt"],
+        "sector":        ["diversified"] * 6,
         "score":         [0.58, 0.35, 0.35, 0.35, 0.34, 0.30],
     })
-    out, _ = pick_top(df, n=4, max_per_type=2)
+    out, _ = pick_top(df, n=4, max_per_type=2, max_per_sector=2)
     assert list(out["fon_kodu"]) == ["RRP", "PIP", "OSD"]
 
 
@@ -94,17 +96,6 @@ def test_pick_top_does_not_cap_diversified_sector():
     })
     out, _ = pick_top(df, n=5, max_per_type=2, max_per_sector=1)
     assert list(out["fon_kodu"]) == ["A", "B", "C", "D", "E"]
-
-
-def test_pick_top_sector_cap_is_optional_for_legacy_callers():
-    """Callers without a sector column or max_per_sector must still work."""
-    df = pd.DataFrame({
-        "fon_kodu": ["A", "B", "C"],
-        "strategy": ["X", "X", "Y"],
-        "score":    [0.9, 0.8, 0.7],
-    })
-    out, _ = pick_top(df, n=3, max_per_type=2)  # no max_per_sector
-    assert list(out["fon_kodu"]) == ["A", "B", "C"]
 
 
 def test_pick_top_does_not_cap_other_strategy():

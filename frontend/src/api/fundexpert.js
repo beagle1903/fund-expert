@@ -28,48 +28,6 @@ export function extractApiError(payload, response) {
   return validationMessage(detail) || `Request failed with status ${response.status}.`;
 }
 
-export async function generatePortfolio(config, { signal } = {}) {
-  const response = await fetch('/api/generate', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(config),
-    signal,
-  });
-
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  if (!response.ok) {
-    throw new ApiError(extractApiError(payload, response), response.status);
-  }
-  return payload;
-}
-
-export async function getFounders(universe, fundScope, investorType, { signal } = {}) {
-  const query = new URLSearchParams({
-    universe,
-    fund_scope: fundScope,
-    investor_type: investorType,
-  });
-  const response = await fetch(`/api/founders?${query}`, { signal });
-
-  let payload;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  if (!response.ok) {
-    throw new ApiError(extractApiError(payload, response), response.status);
-  }
-  return payload.founders;
-}
-
 async function requestJson(url, options = {}) {
   const response = await fetch(url, options);
 
@@ -88,6 +46,25 @@ async function requestJson(url, options = {}) {
     );
   }
   return payload;
+}
+
+export function generatePortfolio(config, { signal } = {}) {
+  return requestJson('/api/generate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(config),
+    signal,
+  });
+}
+
+export async function getFounders(universe, fundScope, investorType, { signal } = {}) {
+  const query = new URLSearchParams({
+    universe,
+    fund_scope: fundScope,
+    investor_type: investorType,
+  });
+  const payload = await requestJson(`/api/founders?${query}`, { signal });
+  return payload.founders;
 }
 
 export function getSelectionRules({ signal } = {}) {

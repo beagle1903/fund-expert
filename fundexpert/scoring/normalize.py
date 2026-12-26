@@ -1,14 +1,16 @@
-"""Per-column min-max scaling with constant-range and NaN guards."""
+"""Per-column percentile-clipped scaling with constant-range and NaN guards."""
 
 import pandas as pd
 import numpy as np
 
 
 def minmax_normalize(series: pd.Series) -> pd.Series:
-    """Scale a numeric series to [0, 1].
+    """Scale a numeric series to [0, 1] between its 1st and 99th percentile.
 
-    - Constant columns (max == min) return 0.5 everywhere (neutral).
-    - NaN values become 0.5 (neutral contribution).
+    - Values outside the two percentiles are clipped to 0 or 1, so a few
+      outliers cannot squeeze every other fund together.
+    - Columns whose two percentiles are equal return 0.5 everywhere (neutral).
+    - NaN and infinite values become 0.5 (neutral contribution).
     """
     s = series.astype(float).replace([np.inf, -np.inf], np.nan)
     finite = s.dropna()

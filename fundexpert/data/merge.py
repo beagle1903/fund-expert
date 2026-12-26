@@ -4,14 +4,13 @@ import re
 
 import pandas as pd
 
-from fundexpert.schemas import MergedUniverseSchema
 from fundexpert.data.loader import UniverseData
 from fundexpert.founders import attribute_founders
 from fundexpert.fund_scope import OPEN_TO_PLATFORM_COLUMN
 from fundexpert.utils.rules import get_exclusion_rules
 
 
-def merge_universe(frames: UniverseData, universe: str, validate_schemas: bool = False) -> pd.DataFrame:
+def merge_universe(frames: UniverseData, universe: str) -> pd.DataFrame:
     """Inner-join getiri + buyukluk + yonetim_ucreti on fon_kodu."""
     getiri = frames.getiri.drop_duplicates(subset=["fon_kodu"])
     buyukluk = frames.buyukluk.drop_duplicates(subset=["fon_kodu"])
@@ -31,8 +30,6 @@ def merge_universe(frames: UniverseData, universe: str, validate_schemas: bool =
     if frames.open_codes is not None:
         df[OPEN_TO_PLATFORM_COLUMN] = df["fon_kodu"].isin(frames.open_codes).astype(bool)
 
-    if validate_schemas:
-        return MergedUniverseSchema.validate(df)
     return df
 
 

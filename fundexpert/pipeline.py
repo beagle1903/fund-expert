@@ -82,14 +82,18 @@ def run_pipeline(
 ) -> PipelineResult:
     """Run the full data → score → select pipeline for a single universe.
 
-    Returns (selected_df, header_dict, hits_by_pick, news_meta). When
-    `news_enabled` is False, `hits_by_pick` is always {} and `news_meta`
-    is `{"enabled": False}`. When True, the news pass runs against the
-    top-K candidates (K = NEWS_QUERY_TOP_K_MULTIPLIER * n) and returns
-    matched articles for any of the *finally-picked* funds; `news_meta`
-    carries metadata about the pass (key_present, top_k, total_hits,
-    searches_total, searches_failed, searches_timed_out, displaced). The
-    `searches_*` values count searches, not funds; see NewsSearchCounts.
+    `PipelineResult.weighted` holds the picks with their scores and weights,
+    `header` the run settings and candidate counts, and `selection_meta` how
+    the picks were chosen (quant or LLM).
+
+    When `news_enabled` is False, `hits_for_render` is always {} and
+    `news_meta` is `{"enabled": False}`. When True, the news pass runs against
+    the top-K candidates (K = `NewsConfig.query_top_k_multiplier` * n);
+    `hits_for_render` holds the matched articles for any of the
+    *finally-picked* funds, and `news_meta` carries metadata about the pass
+    (key_present, top_k, total_hits, searches_total, searches_failed,
+    searches_timed_out, displaced). The `searches_*` values count searches,
+    not funds; see NewsSearchCounts.
     """
     if config.universe not in ("tefas", "befas"):
         raise ValueError(
@@ -118,7 +122,7 @@ def run_pipeline(
             f"No candidates remain for founder {config.founder!r} in {config.universe}."
         )
 
-    # Drop funds with NaN primary fee and short history
+    # Drop funds with a missing fee or an excluded name; apply_horizon drops short history.
     candidates = clean_candidates(candidates)
 
     horizoned, excluded_horizon = apply_horizon(candidates, config.horizon, config.scoring_config)

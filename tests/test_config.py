@@ -1,6 +1,10 @@
+from dataclasses import FrozenInstanceError
+from datetime import datetime
+
 import pytest
 
 from fundexpert import config
+from fundexpert.pipeline import PipelineConfig
 
 
 def test_priority_weights_match_spec():
@@ -21,12 +25,30 @@ def test_horizon_buckets_match_spec():
     }
 
 
-def test_default_max_per_type():
-    assert config.DEFAULT_MAX_PER_TYPE == 2
-
-
 def test_weight_epsilon():
     assert config.DEFAULT_SELECTION_CONFIG.weight_epsilon == 0.01
+
+
+@pytest.mark.parametrize(
+    ("shared", "field"),
+    [
+        (config.DEFAULT_SCORING_CONFIG, "priority_weights"),
+        (config.DEFAULT_SELECTION_CONFIG, "weight_epsilon"),
+        (config.DEFAULT_NEWS_CONFIG, "cache_dir"),
+    ],
+)
+def test_shared_default_configs_cannot_be_reassigned(shared, field):
+    with pytest.raises(FrozenInstanceError):
+        setattr(shared, field, None)
+
+
+def test_default_pipeline_config_uses_the_isolated_news_cache(tmp_path):
+    """Guards the conftest patch: a news test must never reach the real cache."""
+    run = PipelineConfig(
+        universe="tefas", risk_level="medium", horizon="medium", volume_priority="medium",
+        fee_priority="medium", momentum_priority="medium", n=8, now=datetime(2026, 5, 2),
+    )
+    assert run.news_config.cache_dir == tmp_path / "news_cache"
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,7 @@ def pick_top(
     scored: pd.DataFrame,
     n: int,
     max_per_type: int,
-    max_per_sector: int | None = None,
+    max_per_sector: int,
     is_sorted: bool = False,
 ) -> tuple[pd.DataFrame, str | None]:
     """Return (selected_rows, warning_or_None).
@@ -16,9 +16,6 @@ def pick_top(
     - its `strategy` bucket has hit `max_per_type`, or
     - its `sector` bucket has hit `max_per_sector` (sector "diversified" is
       exempt — most non-themed funds live there and shouldn't be capped).
-
-    The sector cap is only applied when `max_per_sector` is provided AND the
-    DataFrame has a `sector` column, so existing callers keep working unchanged.
     """
     if n > 20:
         raise ValueError("Cannot pick more than 20 funds due to weight granularity constraints.")
@@ -31,20 +28,16 @@ def pick_top(
     sector_counts: dict[str, int] = {}
     selected_indices: list = []
 
-    apply_sector_cap = max_per_sector is not None and "sector" in sorted_df.columns
-    sectors = sorted_df["sector"] if apply_sector_cap else [None] * len(sorted_df)
-
-    for idx, bucket, sector in zip(sorted_df.index, sorted_df["strategy"], sectors):
+    for idx, bucket, sector in zip(sorted_df.index, sorted_df["strategy"], sorted_df["sector"]):
         if len(selected_indices) >= n:
             break
         if bucket != "other" and strat_counts.get(bucket, 0) >= max_per_type:
             continue
-        if apply_sector_cap:
-            if sector != "diversified" and sector_counts.get(sector, 0) >= max_per_sector:
-                continue
-            sector_counts[sector] = sector_counts.get(sector, 0) + 1
+        if sector != "diversified" and sector_counts.get(sector, 0) >= max_per_sector:
+            continue
         selected_indices.append(idx)
         strat_counts[bucket] = strat_counts.get(bucket, 0) + 1
+        sector_counts[sector] = sector_counts.get(sector, 0) + 1
 
     out = sorted_df.loc[selected_indices].reset_index(drop=True)
 
@@ -63,7 +56,7 @@ def pick_top(
 def cap_violations(
     selected: pd.DataFrame,
     max_per_type: int,
-    max_per_sector: int | None = None,
+    max_per_sector: int,
 ) -> list[str]:
     """Describe every strategy/sector bucket in *selected* that exceeds its cap.
 
@@ -76,10 +69,9 @@ def cap_violations(
             problems.append(
                 f"strategy '{bucket}' has {count} funds; the cap is {max_per_type}"
             )
-    if max_per_sector is not None and "sector" in selected.columns:
-        for sector, count in selected["sector"].value_counts().items():
-            if sector != "diversified" and count > max_per_sector:
-                problems.append(
-                    f"sector '{sector}' has {count} funds; the cap is {max_per_sector}"
-                )
+    for sector, count in selected["sector"].value_counts().items():
+        if sector != "diversified" and count > max_per_sector:
+            problems.append(
+                f"sector '{sector}' has {count} funds; the cap is {max_per_sector}"
+            )
     return problems

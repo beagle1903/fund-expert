@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,11 @@ def isolate_user_files(monkeypatch, tmp_path):
     """Never let a test touch the user's run history, news cache or selection rules."""
     monkeypatch.setattr("fundexpert.api.HISTORY_DIR", tmp_path / "runs")
     monkeypatch.setattr("fundexpert.cli.HISTORY_DIR", tmp_path / "runs")
-    monkeypatch.setattr(DEFAULT_NEWS_CONFIG, "cache_dir", tmp_path / "news_cache")
+    # NewsConfig is frozen; the pipeline is the only module that uses the default cache_dir.
+    monkeypatch.setattr(
+        "fundexpert.pipeline.DEFAULT_NEWS_CONFIG",
+        replace(DEFAULT_NEWS_CONFIG, cache_dir=tmp_path / "news_cache"),
+    )
     monkeypatch.setattr(
         rules_module, "SELECTION_RULES_FILE", tmp_path / "state" / "selection_rules.json"
     )

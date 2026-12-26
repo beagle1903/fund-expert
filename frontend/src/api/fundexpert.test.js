@@ -11,14 +11,16 @@ import {
   updateSelectionRules,
 } from './fundexpert.js';
 
+const { signal } = new AbortController();
+
 const CALLS = [
-  ['generatePortfolio', () => generatePortfolio({ n: 8 })],
-  ['getFounders', () => getFounders('tefas', 'open', 'retail')],
-  ['getSelectionRules', () => getSelectionRules()],
-  ['updateSelectionRules', () => updateSelectionRules({})],
-  ['resetSelectionRules', () => resetSelectionRules()],
-  ['getBuildProfile', () => getBuildProfile()],
-  ['updateBuildProfile', () => updateBuildProfile({})],
+  ['generatePortfolio', () => generatePortfolio({ n: 8 }, { signal })],
+  ['getFounders', () => getFounders('tefas', 'open', 'retail', { signal })],
+  ['getSelectionRules', () => getSelectionRules({ signal })],
+  ['updateSelectionRules', () => updateSelectionRules({}, { signal })],
+  ['resetSelectionRules', () => resetSelectionRules({ signal })],
+  ['getBuildProfile', () => getBuildProfile({ signal })],
+  ['updateBuildProfile', () => updateBuildProfile({}, { signal })],
 ];
 
 function respond(status, json) {
@@ -73,6 +75,14 @@ describe('API client errors', () => {
 
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ message: 'Request failed with status 502.', status: 502 });
+  });
+
+  it.each(CALLS)('%s passes the abort signal to fetch', async (_name, call) => {
+    respond(200, () => Promise.resolve({ founders: [] }));
+
+    await call();
+
+    expect(fetch.mock.calls[0][1].signal).toBe(signal);
   });
 
   it.each(CALLS)('%s passes a network failure through unchanged', async (_name, call) => {

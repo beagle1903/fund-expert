@@ -131,7 +131,7 @@ def build_user_message(
     *,
     required: int,
     max_per_type: int,
-    max_per_sector: int | None,
+    max_per_sector: int,
     settings: dict[str, Any],
     news_titles_by_code: dict[str, list[str]],
 ) -> str:
@@ -168,7 +168,7 @@ def validate_answer(
     *,
     required: int,
     max_per_type: int,
-    max_per_sector: int | None,
+    max_per_sector: int,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Return (normalized picks, problems). An empty problem list means usable."""
     picks = answer.get("picks")
@@ -233,7 +233,7 @@ def llm_pick(
     quant_selected: pd.DataFrame,
     *,
     max_per_type: int,
-    max_per_sector: int | None,
+    max_per_sector: int,
     settings: dict[str, Any],
     config: LLMConfig,
     api_key: str | None,
