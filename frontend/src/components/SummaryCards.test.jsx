@@ -16,6 +16,7 @@ function renderNewsCard(newsMeta) {
 describe('SummaryCards news card', () => {
   it('shows only the count after a clean pass', () => {
     const card = renderNewsCard({
+      key_present: true,
       searches_total: 12,
       searches_failed: 0,
       searches_timed_out: 0,
@@ -45,7 +46,18 @@ describe('SummaryCards news card', () => {
     expect(card).toHaveTextContent(/^2News Penalties5 of 12 searches failed$/);
   });
 
+  it('shows a skipped pass instead of a zero when the key is missing', () => {
+    const card = renderNewsCard({
+      key_present: false,
+      searches_total: 0,
+      searches_failed: 0,
+      searches_timed_out: 0,
+    });
+
+    expect(card).toHaveTextContent(/^SKIPPEDNews PenaltiesTAVILY_API_KEY is not set$/);
+  });
+
   it('shows OFF when the pass did not run', () => {
-    expect(renderNewsCard({ enabled: false })).toHaveTextContent(/^OFFNews Penalties$/);
+    expect(renderNewsCard({ enabled: false, key_present: null })).toHaveTextContent(/^OFFNews Penalties$/);
   });
 });

@@ -1,9 +1,23 @@
 import { Activity, CalendarClock, Newspaper, ShieldAlert } from 'lucide-react';
-import { describeFailedSearches, formatExportedAt } from '../utils/format.js';
+import {
+  describeFailedSearches,
+  formatExportedAt,
+  isNewsKeyMissing,
+} from '../utils/format.js';
+
+function getNewsValue(newsMeta, keyMissing, failedSearches) {
+  if (!newsMeta.enabled) {
+    return 'OFF';
+  }
+  if (keyMissing) {
+    return 'SKIPPED';
+  }
+  return failedSearches?.allFailed ? 'N/A' : newsMeta.total_hits;
+}
 
 export default function SummaryCards({ header, newsMeta, snapshot }) {
   const failedSearches = describeFailedSearches(newsMeta);
-  const newsPenalties = failedSearches?.allFailed ? 'N/A' : newsMeta.total_hits;
+  const keyMissing = isNewsKeyMissing(newsMeta);
 
   return (
     <div className="summary-cards">
@@ -37,9 +51,12 @@ export default function SummaryCards({ header, newsMeta, snapshot }) {
           color={newsMeta.enabled ? 'var(--danger)' : 'var(--text-secondary)'}
         />
         <div className="stat-value">
-          {newsMeta.enabled ? newsPenalties : 'OFF'}
+          {getNewsValue(newsMeta, keyMissing, failedSearches)}
         </div>
         <div className="stat-label">News Penalties</div>
+        {keyMissing && (
+          <div className="stat-note stat-note-warning">TAVILY_API_KEY is not set</div>
+        )}
         {failedSearches && (
           <div className="stat-note stat-note-warning">{failedSearches.summary}</div>
         )}

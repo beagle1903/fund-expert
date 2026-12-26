@@ -1,5 +1,5 @@
 import { AlertTriangle, Newspaper } from 'lucide-react';
-import { describeFailedSearches } from '../utils/format.js';
+import { describeFailedSearches, isNewsKeyMissing } from '../utils/format.js';
 
 function HitList({ hits }) {
   return (
@@ -21,7 +21,8 @@ export default function NewsResults({ hitsForRender, newsMeta }) {
     return null;
   }
   const failedSearches = describeFailedSearches(newsMeta);
-  if (newsMeta.total_hits <= 0 && !failedSearches) {
+  const keyMissing = isNewsKeyMissing(newsMeta);
+  if (newsMeta.total_hits <= 0 && !failedSearches && !keyMissing) {
     return null;
   }
 
@@ -30,6 +31,17 @@ export default function NewsResults({ hitsForRender, newsMeta }) {
       <h3 className="news-heading">
         <Newspaper size={20} /> News Pass Results
       </h3>
+
+      {keyMissing && (
+        <div className="news-search-warning" role="status">
+          <AlertTriangle size={16} aria-hidden="true" />
+          <p>
+            <strong>News pass skipped: TAVILY_API_KEY is not set.</strong> No fund in
+            this portfolio was checked for negative news. Set the key in the API
+            server's environment and restart it.
+          </p>
+        </div>
+      )}
 
       {failedSearches && (
         <div className="news-search-warning" role="status">
