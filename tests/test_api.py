@@ -11,6 +11,7 @@ from fundexpert.build_profile import DEFAULT_BUILD_PROFILE, BuildProfileError
 from fundexpert.data.refresh import DataRefreshError, DataRefreshResult
 from fundexpert.fund_scope import OPEN_TO_PLATFORM_COLUMN
 from fundexpert.history.store import load_last_run
+from fundexpert.news.tavily import NewsSearchError
 from fundexpert.utils import rules as rules_module
 
 
@@ -550,6 +551,23 @@ def test_generate_writes_run_the_cli_history_loader_can_read(client):
     assert record["data_snapshot"]["bundle_id"] == body["data_snapshot"]["bundle_id"]
     assert record["universe"] == "tefas"
     assert record["n"] == 12
+
+
+def test_generate_reports_failed_news_searches(client, monkeypatch):
+    def failing_query(**_kwargs):
+        raise NewsSearchError("HTTP 401")
+
+    monkeypatch.setenv("TAVILY_API_KEY", "tvly-test")
+    monkeypatch.setattr("fundexpert.news.penalty.query_negative_news", failing_query)
+
+    response = client.post("/api/generate", json={"universe": "tefas", "news_enabled": True})
+
+    assert response.status_code == 200
+    news_meta = response.json()["news_meta"]
+    assert news_meta["total_hits"] == 0
+    assert news_meta["searches_total"] > 0
+    assert news_meta["searches_failed"] == news_meta["searches_total"]
+    assert news_meta["searches_timed_out"] == 0
 
 
 def test_generate_skips_history_when_the_client_opts_out(client):

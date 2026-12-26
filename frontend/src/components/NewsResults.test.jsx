@@ -33,6 +33,66 @@ describe('NewsResults', () => {
     expect(screen.getByText('Dropped Hits (Portföyden Düşen)')).toBeInTheDocument();
     expect(screen.getByText('BBB - BETA FON')).toBeInTheDocument();
     expect(screen.getAllByText('Regulator announces a penalty')).toHaveLength(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('renders nothing after a clean pass', () => {
+    const { container } = render(
+      <NewsResults
+        hitsForRender={{}}
+        newsMeta={{
+          enabled: true,
+          total_hits: 0,
+          searches_total: 12,
+          searches_failed: 0,
+          searches_timed_out: 0,
+          displaced: [],
+        }}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('warns when every search failed, even without hits', () => {
+    render(
+      <NewsResults
+        hitsForRender={{}}
+        newsMeta={{
+          enabled: true,
+          total_hits: 0,
+          searches_total: 12,
+          searches_failed: 12,
+          searches_timed_out: 0,
+          displaced: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '12 of 12 searches failed. No fund in this portfolio was checked for negative news.',
+    );
+  });
+
+  it('shows failed and timed-out searches next to the hits that arrived', () => {
+    render(
+      <NewsResults
+        hitsForRender={{ AAA: [hit] }}
+        newsMeta={{
+          enabled: true,
+          total_hits: 1,
+          searches_total: 12,
+          searches_failed: 5,
+          searches_timed_out: 3,
+          displaced: [],
+        }}
+      />,
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent(
+      '5 of 12 searches failed (3 timed out). Funds covered by a failed search were not checked for negative news.',
+    );
+    expect(screen.getByText('AAA')).toBeInTheDocument();
   });
 
   it('renders nothing when the news pass is disabled', () => {

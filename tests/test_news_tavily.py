@@ -1,8 +1,12 @@
+import http.client
 import io
 import json
 import os
+import socket
+import threading
 import time
 import urllib.error
+import urllib.request
 from datetime import datetime
 from unittest.mock import patch
 
@@ -10,6 +14,8 @@ import pytest
 
 from fundexpert.news.tavily import (
     NewsHit,
+    NewsSearchError,
+    NewsSearchTimeout,
     build_query,
     prune_expired_cache,
     query_negative_news,
@@ -35,13 +41,17 @@ def cache_dir(tmp_path):
     return tmp_path / "news_cache"
 
 
+class _Resp(io.BytesIO):
+    """A response body that can be read again on every `with urlopen(...)`."""
+    def __enter__(self):
+        self.seek(0)
+        return self
+    def __exit__(self, *_args):
+        pass
+
+
 def _fake_response(data: dict | list):
-    class _Resp:
-        def read(self, size=-1):
-            return json.dumps(data).encode("utf-8")
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-    return _Resp()
+    return _Resp(json.dumps(data).encode("utf-8"))
 
 
 def test_query_returns_parsed_hits_on_success(cache_dir):
@@ -87,59 +97,126 @@ def test_query_skips_results_missing_title_or_url(cache_dir):
     assert hits[0].title == "Real one ceza"
 
 
-def test_query_returns_empty_on_http_error(cache_dir, caplog):
-    err = urllib.error.HTTPError(
-        url="https://api.tavily.com/search", code=503,
-        msg="Service Unavailable", hdrs=None, fp=io.BytesIO(b"down"),
+def _http_error(code: int) -> urllib.error.HTTPError:
+    return urllib.error.HTTPError(
+        url="https://api.tavily.com/search", code=code,
+        msg="error", hdrs=None, fp=io.BytesIO(b"down"),
     )
-    with patch("urllib.request.urlopen", side_effect=err):
-        hits = query_negative_news(
-            "AK PORTFÖY", ("soruşturma",), api_key="k", cache_dir=cache_dir,
-        )
-    assert hits == []
+
+
+@pytest.mark.parametrize("error", [
+    _http_error(401),
+    urllib.error.URLError("dns failed"),
+    ConnectionResetError("reset"),
+    http.client.IncompleteRead(b""),
+])
+def test_failed_query_raises_and_is_not_cached(cache_dir, caplog, error):
+    """A failure must not look like "no negative news", now or on the next run."""
+    with patch("urllib.request.urlopen", side_effect=error):
+        with pytest.raises(NewsSearchError) as raised:
+            query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
+    assert not isinstance(raised.value, NewsSearchTimeout)
     assert "Haber sorgusu başarısız" in caplog.text
+    assert not cache_dir.exists()
+
+    with patch("urllib.request.urlopen", return_value=_fake_response({"results": []})) as retry:
+        assert query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir) == []
+    assert retry.call_count == 1
 
 
-def test_query_returns_empty_on_url_error(cache_dir, caplog):
-    with patch("urllib.request.urlopen",
-               side_effect=urllib.error.URLError("dns failed")):
-        hits = query_negative_news(
-            "AK PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir,
-        )
-    assert hits == []
+@pytest.mark.parametrize("error", [
+    TimeoutError("timed out"),  # while reading
+    urllib.error.URLError(TimeoutError("timed out")),  # while connecting
+])
+def test_query_reports_a_timeout_as_such(cache_dir, caplog, error):
+    with patch("urllib.request.urlopen", side_effect=error):
+        with pytest.raises(NewsSearchTimeout):
+            query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
     assert "Haber sorgusu başarısız" in caplog.text
+    assert not cache_dir.exists()
 
 
-def test_query_returns_empty_on_timeout(cache_dir, caplog):
-    with patch("urllib.request.urlopen", side_effect=TimeoutError("timed out")):
-        hits = query_negative_news(
-            "AK PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir,
-        )
-
-    assert hits == []
-    assert "Haber sorgusu başarısız" in caplog.text
-
-
-def test_query_returns_empty_on_malformed_json(cache_dir, caplog):
-    class _BadResp:
-        def __enter__(self_inner): return self_inner
-        def __exit__(self_inner, *_a): return False
-        def read(self_inner, size=-1): return b"not json {{"
-    with patch("urllib.request.urlopen", return_value=_BadResp()):
-        hits = query_negative_news(
-            "X PORTFÖY", ("dava",), api_key="k", cache_dir=cache_dir,
-        )
-    assert hits == []
+@pytest.mark.parametrize("body", [
+    b"not json {{", b"\xff\xfe", b"[]", b'{"detail": "error"}', b'{"results": null}',
+    b'{"results": ["text"]}', b'{"results": [{"title": "ceza", "url": "https://x", "content": null}]}',
+])
+def test_query_rejects_an_unusable_body(cache_dir, caplog, body):
+    with patch("urllib.request.urlopen", return_value=_Resp(body)):
+        with pytest.raises(NewsSearchError):
+            query_negative_news("X PORTFÖY", ("dava",), "k", cache_dir)
     assert "başarısız" in caplog.text
+    assert not cache_dir.exists()
+
+
+def test_query_retries_a_temporary_error_after_a_backoff(cache_dir):
+    responses = [_http_error(503), _http_error(429), _fake_response({"results": []})]
+    with patch("urllib.request.urlopen", side_effect=responses), \
+         patch("fundexpert.news.tavily.time.sleep") as sleep:
+        assert query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir) == []
+    assert [call.args[0] for call in sleep.call_args_list] == [1, 2]
+
+
+def test_deadline_cuts_the_request_timeout_and_skips_a_backoff_that_does_not_fit(cache_dir):
+    with patch("ssl.create_default_context"), \
+         patch("urllib.request.urlopen", side_effect=_http_error(503)) as urlopen, \
+         patch("fundexpert.news.tavily.time.sleep") as sleep:
+        with pytest.raises(NewsSearchError):
+            query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir,
+                                timeout_seconds=10, deadline=time.monotonic() + 0.9)
+    assert urlopen.call_count == 1
+    assert 0 < urlopen.call_args.kwargs["timeout"] <= 0.9
+    sleep.assert_not_called()
+
+
+def test_expired_deadline_sends_no_request_and_stays_quiet(cache_dir, caplog):
+    with patch("urllib.request.urlopen", side_effect=AssertionError("called!")):
+        with pytest.raises(NewsSearchTimeout):
+            query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir,
+                                deadline=time.monotonic() - 1)
+    assert caplog.text == ""
+
+
+def test_trickling_response_stops_at_the_deadline(cache_dir):
+    """Each byte restarts the socket timeout, so only the deadline can end this."""
+    server = socket.create_server(("127.0.0.1", 0))
+    stop = threading.Event()
+    sent = []
+
+    def trickle():
+        connection, _ = server.accept()
+        with connection:
+            connection.recv(65536)
+            connection.sendall(b"HTTP/1.0 200 OK\r\n\r\n")
+            while not stop.wait(0.05):
+                try:
+                    connection.sendall(b" ")
+                    sent.append(1)
+                except OSError:
+                    return
+
+    thread = threading.Thread(target=trickle, daemon=True)
+    thread.start()
+    real_urlopen = urllib.request.urlopen
+    url = f"http://127.0.0.1:{server.getsockname()[1]}/"
+    started = time.monotonic()
+    try:
+        with patch("ssl.create_default_context"), \
+             patch("urllib.request.urlopen",
+                   side_effect=lambda req, timeout, **_kw: real_urlopen(url, timeout=timeout)):
+            with pytest.raises(NewsSearchTimeout):
+                query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir,
+                                    timeout_seconds=10, deadline=started + 1)
+        assert 1 <= time.monotonic() - started < 5
+    finally:
+        stop.set()
+        thread.join(5)
+        server.close()
+    assert len(sent) > 1  # the body was still arriving when the search gave up
+    assert not cache_dir.exists()
 
 
 def test_query_warns_on_exactly_5mb_response(cache_dir, caplog):
-    class _BigResp:
-        def read(self, size=-1):
-            return b" " * (5 * 1024 * 1024)
-        def __enter__(self): return self
-        def __exit__(self, *args): pass
-    with patch("urllib.request.urlopen", return_value=_BigResp()):
+    with patch("urllib.request.urlopen", return_value=_Resp(b" " * (5 * 1024 * 1024))):
         with patch("json.loads", return_value={"results": []}):
             query_negative_news("AK PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir)
     assert "exactly 5MB" in caplog.text
@@ -226,11 +303,12 @@ def test_cache_read_ignores_oserror_and_jsondecodeerror(cache_dir):
             query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
             assert mock.call_count == 1
     
-    with patch("json.loads", side_effect=json.JSONDecodeError("bad", "", 0)):
-        payload = {"results": []}
-        with patch("urllib.request.urlopen", return_value=_fake_response(payload)) as mock:
-            query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
-            assert mock.call_count == 1
+    [entry] = cache_dir.iterdir()
+    entry.write_text("not json", encoding="utf-8")
+    payload = {"results": []}
+    with patch("urllib.request.urlopen", return_value=_fake_response(payload)) as mock:
+        query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
+        assert mock.call_count == 1
 
 
 def test_news_hit_to_render_dict_round_trip():

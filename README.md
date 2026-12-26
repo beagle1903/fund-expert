@@ -154,6 +154,14 @@ Run Settings** remains separate and only changes the current dashboard run.
 The optional news pass requires `TAVILY_API_KEY`. Without a key, it fails soft
 and uses the quantitative portfolio unchanged.
 
+One search covers all the candidate funds of one company. When a search fails
+(rejected key, rate limit, timeout, unreadable answer), the CLI and the
+dashboard show how many of the searches failed, because the funds they cover
+were not checked. The whole pass stops after 30 seconds
+(`NewsConfig.total_time_limit_seconds`). Searches still unanswered then count as
+failed and timed out, and negative news that did arrive still lowers the scores.
+So a partial pass can pick different funds than a complete one.
+
 ## API
 
 - `POST /api/generate` validates configuration and returns a projected
@@ -161,6 +169,9 @@ and uses the quantitative portfolio unchanged.
   `founder` limits the candidate pool before cleaning, scoring, and selection.
   `investor_type` is `retail` (default, drops Serbest funds) or `qualified`;
   the response header carries `investor_type` and `excluded_qualified_only`.
+  `news_meta` carries `searches_total`, `searches_failed` and
+  `searches_timed_out`. They count searches, not funds, and the failed count
+  includes the timed-out ones.
   Set `refresh_data=true` to freshness-check and, when needed, refresh the
   selected universe before generation. Set `save_history=false` to keep the run
   out of the saved run history; the default is `true`.
