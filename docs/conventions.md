@@ -148,5 +148,5 @@ bundle.resolve_active_bundle (versioned current.json or validated legacy files)
 - `str.upper()` in Python is *not* Turkish-aware: `"i".upper() == "I"`, not `"İ"`. Never call it on fund names; use `turkish_upper` / `turkish_upper_series` in `fundexpert/utils/text.py`.
 - Stdout encoding: `ensure_utf8_stdio()` must be called before any rendering on Windows or Turkish characters break.
 - `wt.exe` (Windows Terminal) cannot be launched from a non-interactive shell — invoke Python directly instead.
-- Last-run answers cached at `~/.fundexpert/last.json`; safe to delete.
+- Last-run answers cached at `~/.fundexpert/last.json`; safe to delete. Tests must never read or write the real file; `tests/conftest.py` points it at a temporary folder.
 - Playwright-controlled Edge is rejected by the TEFAS WAF. Do not add anti-detection flags or attempt to bypass that control; use the bounded web-export adapter and fail closed if it becomes unavailable.

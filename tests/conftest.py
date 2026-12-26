@@ -16,9 +16,11 @@ def fixtures_dir() -> Path:
 
 @pytest.fixture(autouse=True)
 def isolate_user_files(monkeypatch, tmp_path):
-    """Never let a test touch the user's run history, news cache or selection rules."""
+    """Never let a test touch the user's run history, saved CLI answers, news cache or
+    selection rules."""
     monkeypatch.setattr("fundexpert.api.HISTORY_DIR", tmp_path / "runs")
     monkeypatch.setattr("fundexpert.cli.HISTORY_DIR", tmp_path / "runs")
+    monkeypatch.setattr("fundexpert.ui.LAST_RUN_FILE", tmp_path / "state" / "last.json")
     # NewsConfig is frozen; the pipeline is the only module that uses the default cache_dir.
     monkeypatch.setattr(
         "fundexpert.pipeline.DEFAULT_NEWS_CONFIG",
