@@ -1,7 +1,8 @@
 version: 2
 
 # Minor and patch updates arrive as one pull request per ecosystem;
-# each major update gets its own.
+# each major update gets its own, except the Vitest packages, whose peer
+# ranges only install when they move together.
 updates:
   - package-ecosystem: pip
     directory: /
@@ -16,6 +17,9 @@ updates:
     schedule:
       interval: weekly
     groups:
+      vitest-major:
+        patterns: [vitest, "@vitest/*", "@testing-library/jest-dom"]
+        update-types: [major]
       npm-minor-and-patch:
         update-types: [minor, patch]
 
