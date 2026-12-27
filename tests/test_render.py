@@ -37,6 +37,14 @@ def _header():
     }
 
 
+def test_render_header_names_the_size_and_management_fee_priorities(capsys):
+    render_portfolio(_selected(), _header(), news=None)
+    out = capsys.readouterr().out
+    assert "Fon büyüklüğü önc.: medium  •  Yönetim ücreti önc.: high" in out
+    assert "Getiri / Büyüklük / Ücret" in out
+    assert "Hacim" not in out
+
+
 def test_render_header_reports_serbest_funds_removed_for_retail(capsys):
     header = {**_header(), "investor_type": "retail", "excluded_qualified_only": 386}
     render_portfolio(_selected(), header, news=None)

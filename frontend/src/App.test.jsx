@@ -234,6 +234,25 @@ describe('App', () => {
     expect(typeof payload.n).toBe('number');
   });
 
+  it('names the size and fee priorities after what they score and submits them', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText('AAA');
+
+    await openPortfolioSettings(user);
+    await user.selectOptions(screen.getByLabelText('Fund size'), 'low');
+    await user.selectOptions(screen.getByLabelText('Management fee'), 'high');
+    await user.click(screen.getByRole('button', { name: 'Apply settings' }));
+    await user.click(screen.getByRole('button', { name: 'Generate Portfolio' }));
+
+    const generateCalls = () =>
+      fetch.mock.calls.filter(([url]) => url === '/api/generate');
+    await waitFor(() => expect(generateCalls()).toHaveLength(2));
+    const payload = JSON.parse(generateCalls()[1][1].body);
+    expect(payload.volume_priority).toBe('low');
+    expect(payload.fee_priority).toBe('high');
+  });
+
   it('defaults to balanced diversification and submits it', async () => {
     const user = userEvent.setup();
     render(<App />);

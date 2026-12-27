@@ -105,7 +105,7 @@ def prompt_user(
         return None
 
     volume_priority = questionary.select(
-        "Hacim değişimi önceliği:",
+        "Fon büyüklüğü önceliği:",
         choices=PRIORITY_CHOICES, default=last.get("volume_priority", "medium"),
     ).ask()
     if volume_priority is None:

@@ -69,6 +69,30 @@ def test_score_exposes_weighted_contributions_that_sum_to_score(horizon_ready):
     assert (out["news_penalty"] == 0.0).all()
 
 
+def test_volume_priority_rewards_fund_size_not_growth():
+    df = pd.DataFrame({
+        "fon_kodu": ["BIG_SHRINKING", "SMALL_GROWING"],
+        "R": [10.0, 10.0],
+        "aum_last": [1_000_000_000.0, 10_000_000.0],
+        "aum_change_pct": [-40.0, 300.0],
+        "applied_management_fee_pct": [1.0, 1.0],
+        "risk": [3, 3],
+        "units_change_pct": [0.0, 0.0],
+    })
+    leads = []
+    for priority in ("low", "medium", "high"):
+        out = score_candidates(
+            df,
+            volume_priority=priority,
+            fee_priority="medium",
+            momentum_priority="medium",
+            risk_level="medium",
+            scoring_config=DEFAULT_SCORING_CONFIG,
+        )
+        leads.append(out["score"].iloc[0] - out["score"].iloc[1])
+    assert 0 < leads[0] < leads[1] < leads[2]
+
+
 def test_higher_R_with_equal_other_features_scores_higher():
     df = pd.DataFrame({
         "fon_kodu": ["LO", "HI"],

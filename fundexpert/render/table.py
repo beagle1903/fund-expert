@@ -68,8 +68,8 @@ def render_portfolio(
         f"Vade: {header['horizon']}  •  Risk sev.: {header['risk_level']}"
     )
     console.print(
-        f"Hacim önc.: {header['volume_priority']}  •  "
-        f"Ücret önc.: {header['fee_priority']}  •  N={header['n']}"
+        f"Fon büyüklüğü önc.: {header['volume_priority']}  •  "
+        f"Yönetim ücreti önc.: {header['fee_priority']}  •  N={header['n']}"
     )
     founder = header.get("founder")
     if founder:
@@ -190,7 +190,7 @@ def render_portfolio(
     console.print(table)
 
     if "return_contrib" in selected.columns:
-        console.print("\n[bold]Skor katkısı[/bold]  (Getiri / Hacim / Ücret / Momentum / −Risk / −Haber)")
+        console.print("\n[bold]Skor katkısı[/bold]  (Getiri / Büyüklük / Ücret / Momentum / −Risk / −Haber)")
         for _, r in selected.iterrows():
             console.print(
                 f"  {escape(str(r['fon_kodu']))}  {_format_contributions(r)}"
