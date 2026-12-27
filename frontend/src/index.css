@@ -2,6 +2,7 @@
   color-scheme: dark;
   --bg-color: #0b0c10;
   --control-bg: #0e1116;
+  --control-selected-bg: #1d4a4b;
   --panel-bg: rgba(255, 255, 255, 0.03);
   --panel-border: rgba(255, 255, 255, 0.08);
   --text-primary: #f8f8f2;
@@ -232,6 +233,10 @@ select,
 option {
   background-color: var(--control-bg);
   color: var(--text-primary);
+}
+
+option:checked {
+  background-color: var(--control-selected-bg);
 }
 
 select:focus,
