@@ -46,7 +46,7 @@ function FundFigures({ fund, horizon }) {
   const figures = [
     {
       key: 'horizon_return_pct',
-      label: periods ? `Avg return (${periods})` : 'Avg return',
+      label: periods ? `Avg yearly return (${periods})` : 'Avg yearly return',
       value: formatPercent(fund.horizon_return_pct),
     },
     {
@@ -73,7 +73,7 @@ function FundFigures({ fund, horizon }) {
         ))}
       </dl>
       <p className="score-breakdown-note">
-        Avg return is the mean of the period returns, not annualized.
+        Each period return is converted to a yearly rate, then averaged. Periods the fund lacks are left out.
       </p>
     </>
   );

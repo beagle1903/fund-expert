@@ -14,6 +14,16 @@ class ScoringConfig:
     risk_level_max_srri: dict[str, int | None]
     horizon_buckets: dict[str, tuple[str, ...]]
 
+# Length in years of each cumulative return column a horizon bucket can use.
+RETURN_PERIOD_YEARS: dict[str, float] = {
+    "ret_1m": 1 / 12,
+    "ret_3m": 1 / 4,
+    "ret_6m": 1 / 2,
+    "ret_1y": 1,
+    "ret_3y": 3,
+    "ret_5y": 5,
+}
+
 @dataclass(frozen=True)
 class SelectionConfig:
     weight_epsilon: float

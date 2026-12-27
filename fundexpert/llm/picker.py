@@ -109,7 +109,7 @@ def _candidate_payload(
         "strategy": str(row["strategy"]),
         "sector": str(row["sector"]),
         "risk_srri": _number(row.get("risk"), 0),
-        "horizon_return_pct": _number(row.get("R"), 2),
+        "annualised_return_pct": _number(row.get("R"), 2),
         "management_fee_pct": _number(row.get("applied_management_fee_pct"), 2),
         "aum_try": _number(row.get("aum_last"), 0),
         "aum_change_pct": _number(row.get("aum_change_pct"), 2),

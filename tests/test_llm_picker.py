@@ -185,7 +185,7 @@ def test_user_message_is_json_and_hides_non_finite_numbers():
     ))
     assert message["portfolio_size"] == 2
     assert message["investor_settings"] == {"horizon": "long"}
-    assert message["shortlist"][0]["horizon_return_pct"] is None
+    assert message["shortlist"][0]["annualised_return_pct"] is None
     assert message["shortlist"][1]["negative_news"] == ["Soruşturma"]
 
 
