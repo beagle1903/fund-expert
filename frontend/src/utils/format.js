@@ -22,3 +22,15 @@ export function describeFailedSearches(newsMeta) {
     timeoutNote: timedOut > 0 ? ` (${timedOut} timed out)` : '',
   };
 }
+
+export function describeSelectionWarning({ code, picked, requested }) {
+  switch (code) {
+    case 'empty_pool':
+      return 'No candidate funds were left to pick from, so the portfolio is empty.';
+    case 'partial_portfolio':
+      return `Picked ${picked} of ${requested} requested funds, limited by the candidate pool or the strategy and sector caps.`;
+    default:
+      // A newer API can send a code this page does not know yet.
+      return `Picked ${picked} of ${requested} requested funds (${code}).`;
+  }
+}

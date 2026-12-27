@@ -1,14 +1,16 @@
 from datetime import datetime
 from pathlib import Path
+from typing import get_args
 from unittest.mock import MagicMock, patch
 
 import pandas as pd
 import pytest
 
-from fundexpert.cli import main, DATA_ROOT
+from fundexpert.cli import _WARNING_TEXT, main, DATA_ROOT
 from fundexpert.data.loader import load_candidates_for_universe
 from fundexpert.news.tavily import NewsSearchTimeout
 from fundexpert.pipeline import PipelineConfig, PipelineResult, run_pipeline
+from fundexpert.select.pick import SelectionWarning, WarningCode
 from fundexpert.ui import ensure_utf8_stdio, prompt_user
 from fundexpert.utils import rules as rules_module
 
@@ -266,6 +268,44 @@ def test_founder_prompt_hides_founders_with_only_serbest_funds(monkeypatch):
 
     assert main() == 130
     assert offered["tefas"] == [_PRESENT_FOUNDERS[0]]
+
+
+@pytest.mark.parametrize(
+    ("code", "picked", "expected"),
+    [
+        ("empty_pool", 0, "Uyarı (tefas): Aday havuzu boş — portföy oluşturulamadı."),
+        (
+            "partial_portfolio",
+            2,
+            "Uyarı (tefas): İstenen 8 fon yerine 2 fon seçildi — "
+            "fon sayısını aday havuzu veya strateji/sektör limitleri sınırladı.",
+        ),
+    ],
+)
+def test_main_words_selection_warnings_in_turkish(
+    monkeypatch, capsys, stub_cli_candidate_load, code, picked, expected
+):
+    monkeypatch.setattr("sys.argv", ["fundexpert"])
+    monkeypatch.setattr("fundexpert.cli.prompt_user", lambda *_args, **_kwargs: _CLI_ANSWERS)
+    monkeypatch.setattr("fundexpert.cli.save_last_run_state", lambda _: None)
+    monkeypatch.setattr("fundexpert.cli.save_run", lambda *args, **kwargs: None)
+    monkeypatch.setattr("fundexpert.cli.render_portfolio", lambda *args, **kwargs: None)
+    monkeypatch.setattr(
+        "fundexpert.cli.run_pipeline",
+        lambda **kwargs: PipelineResult(
+            weighted=pd.DataFrame(),
+            header={"warning": SelectionWarning(code=code, picked=picked, requested=8)},
+            hits_for_render={},
+            news_meta={"enabled": False},
+        ),
+    )
+
+    assert main() == 0
+    assert capsys.readouterr().err.splitlines() == [expected]
+
+
+def test_every_selection_warning_code_has_turkish_text():
+    assert set(_WARNING_TEXT) == set(get_args(WarningCode))
 
 
 @pytest.mark.parametrize(

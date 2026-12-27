@@ -68,6 +68,7 @@ def test_pipeline_long_horizon_drops_funds_with_no_long_history():
 
 def test_pipeline_handles_zero_valid_candidates():
     from fundexpert.pipeline import PipelineConfig
+    from fundexpert.select.pick import SelectionWarning
 
     candidates = _load_one("tefas")
     candidates["applied_management_fee_pct"] = float("nan")
@@ -88,4 +89,6 @@ def test_pipeline_handles_zero_valid_candidates():
 
     assert result.weighted.empty
     assert result.header["candidate_kept"] == 0
-    assert result.header["warning"] == "Aday havuzu boş — portföy oluşturulamadı."
+    assert result.header["warning"] == SelectionWarning(
+        code="empty_pool", picked=0, requested=5
+    )

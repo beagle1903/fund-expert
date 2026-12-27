@@ -16,7 +16,7 @@ from fundexpert.llm import picker
 from fundexpert.llm.client import LLMError
 from fundexpert.pipeline import PipelineConfig, PipelineResult, run_pipeline
 from fundexpert.render.table import render_portfolio
-from fundexpert.select.pick import pick_top
+from fundexpert.select.pick import SelectionWarning, pick_top
 from tests.test_api import _copy_universe
 
 
@@ -85,6 +85,9 @@ def test_pipeline_llm_mode_returns_llm_weights_and_meta(fixtures_dir, fake_llm):
     weighted = result.weighted
     # The LLM must fill exactly as many slots as the caps let the quant pass fill.
     assert len(weighted) == len(quant.weighted) > 0
+    assert result.header["warning"] == quant.header["warning"] == SelectionWarning(
+        code="partial_portfolio", picked=len(weighted), requested=6
+    )
     assert weighted["display_weight_pct"].sum() == 100
     assert (weighted["display_weight_pct"] % 5 == 0).all()
     assert weighted["llm_reason"].str.startswith("LLM liked").all()

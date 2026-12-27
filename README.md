@@ -200,6 +200,9 @@ So a partial pass can pick different funds than a complete one.
   `news_meta` carries `searches_total`, `searches_failed` and
   `searches_timed_out`. They count searches, not funds, and the failed count
   includes the timed-out ones.
+  `header.warning` is `null`, or an object with `code`, `picked` and `requested`
+  when fewer funds than `n` were picked. The codes are `empty_pool` (no candidate
+  was left) and `partial_portfolio` (the caps or the pool size left fewer).
   Set `refresh_data=true` to freshness-check and, when needed, refresh the
   selected universe before generation. Set `save_history=false` to keep the run
   out of the saved run history; the default is `true`.

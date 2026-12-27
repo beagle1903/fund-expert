@@ -652,6 +652,37 @@ def test_founders_and_generate_use_active_universe_specific_options(
     assert body["header"]["founder"] == ak
 
 
+def test_generate_reports_a_partial_portfolio_as_code_and_numbers(client):
+    body = client.post("/api/generate", json={"universe": "tefas", "n": 8}).json()
+
+    picked = len(body["weighted"])
+    assert 0 < picked < 8
+    assert body["header"]["warning"] == {
+        "code": "partial_portfolio",
+        "picked": picked,
+        "requested": 8,
+    }
+
+
+def test_generate_reports_an_empty_pool_as_code_and_numbers(client, monkeypatch):
+    candidates, manifest = api.get_cached_candidates("tefas")
+    candidates = candidates.assign(applied_management_fee_pct=float("nan"))
+    monkeypatch.setattr(
+        api, "get_cached_candidates", lambda universe: (candidates, manifest)
+    )
+
+    response = client.post("/api/generate", json={"universe": "tefas", "n": 8})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["weighted"] == []
+    assert body["header"]["warning"] == {
+        "code": "empty_pool",
+        "picked": 0,
+        "requested": 8,
+    }
+
+
 def test_generate_rejects_founder_outside_active_universe(client):
     response = client.post(
         "/api/generate",

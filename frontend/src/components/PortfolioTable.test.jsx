@@ -57,6 +57,30 @@ describe('PortfolioTable', () => {
     expect(screen.getByText('−0.2000')).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'empty_pool',
+      0,
+      'No candidate funds were left to pick from, so the portfolio is empty.',
+    ],
+    [
+      'partial_portfolio',
+      2,
+      'Picked 2 of 8 requested funds, limited by the candidate pool or the strategy and sector caps.',
+    ],
+    ['code_from_a_newer_api', 3, 'Picked 3 of 8 requested funds (code_from_a_newer_api).'],
+  ])('words the %s selection warning in English', (code, picked, text) => {
+    render(
+      <PortfolioTable
+        header={{ ...header, warning: { code, picked, requested: 8 } }}
+        hitsForRender={{}}
+        weighted={picked === 0 ? [] : weighted}
+      />,
+    );
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
   it('shows LLM reasons and the quant picks it left out', () => {
     render(
       <PortfolioTable

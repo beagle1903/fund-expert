@@ -54,6 +54,7 @@ from fundexpert.fund_scope import FundScopeUnavailableError, filter_by_fund_scop
 from fundexpert.history.store import save_run
 from fundexpert.llm.client import LLMError, api_key_from_env, provider_spec
 from fundexpert.pipeline import PipelineConfig, run_pipeline
+from fundexpert.select.pick import SelectionWarning
 from fundexpert.utils.rules import (
     CATEGORY_PATTERN,
     MAX_CATEGORY_LENGTH,
@@ -292,7 +293,7 @@ class PortfolioHeader(BaseModel):
     fee_priority: Priority
     momentum_priority: Priority
     n: int
-    warning: str | None
+    warning: SelectionWarning | None
     excluded_horizon: int
     selection_mode: SelectionMode = "quant"
     llm_provider: LLMProvider | None = None
