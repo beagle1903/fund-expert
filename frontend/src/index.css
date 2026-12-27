@@ -1,5 +1,7 @@
 :root {
+  color-scheme: dark;
   --bg-color: #0b0c10;
+  --control-bg: #0e1116;
   --panel-bg: rgba(255, 255, 255, 0.03);
   --panel-border: rgba(255, 255, 255, 0.08);
   --text-primary: #f8f8f2;
@@ -223,6 +225,13 @@ input[type="number"],
   font-size: 0.95rem;
   outline: none;
   transition: var(--transition);
+}
+
+/* The browser draws the open list on its own base, so it needs an opaque background. */
+select,
+option {
+  background-color: var(--control-bg);
+  color: var(--text-primary);
 }
 
 select:focus,
