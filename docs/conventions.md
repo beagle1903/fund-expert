@@ -101,7 +101,7 @@ bundle.resolve_active_bundle (versioned current.json or validated legacy files)
   → eligibility.filter_by_investor_type (retail default drops Serbest-umbrella funds; header records `excluded_qualified_only`)
   → optional founder filter (TEFAS and BEFAS have separate canonical lists)
   → drop NaN applied_management_fee_pct
-  → scoring.horizon.apply_horizon (averages return columns per horizon bucket)
+  → scoring.horizon.apply_horizon (converts each return in the horizon bucket to a yearly rate, then averages; a fund without the longer period is scored on the shorter one)
   → scoring.score.score_candidates (weighted sum of R̂, V̂, 1−F̂, M̂; minus SRRI risk penalty; keeps per-signal contribution columns)
   → assign strategy bucket via select.strategy.bucket_from_names(fon_adi)
   → assign sector bucket via select.sector.sector_from_names(fon_adi)

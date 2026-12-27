@@ -300,5 +300,6 @@ def test_render_lists_raw_figures_per_pick_with_dash_for_missing(capsys):
     render_portfolio(selected, _header(), news=None)
     out = capsys.readouterr().out
     assert "Fon verileri" in out
-    assert "AAA  Ort. getiri %12,35  •  Ücret %1,95  •  Büyüklük 1.234.567.890 TL" in out
-    assert "BBB  Ort. getiri -  •  Ücret %2,20  •  Büyüklük -" in out
+    assert "yıllıklandırılmış ortalama getirisi" in " ".join(out.split())
+    assert "AAA  Ort. yıllık getiri %12,35  •  Ücret %1,95  •  Büyüklük 1.234.567.890 TL" in out
+    assert "BBB  Ort. yıllık getiri -  •  Ücret %2,20  •  Büyüklük -" in out
