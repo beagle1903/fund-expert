@@ -6,11 +6,19 @@ from urllib.error import HTTPError, URLError
 import pytest
 
 from fundexpert.data.bundle import BundleValidationError, validate_bundle
-from fundexpert.data.loader import GETIRI_RENAME, _read_one
+from fundexpert.data.loader import (
+    GETIRI_RENAME,
+    OPEN_CODES_FILENAME,
+    _read_one,
+    read_open_codes,
+)
 from fundexpert.data.tefas_export import (
     EXPORTS,
     MAX_RESPONSE_BYTES,
+    MIN_TRADABLE_TEFAS_FUNDS,
     OPEN_CODES_EXPORT,
+    TEFAS_EXPORT_URL,
+    TRADABLE_FUNDS_URL,
     WebExportError,
     _one_month_before,
     download_web_export_bundle,
@@ -45,6 +53,11 @@ def _row(code, definition):
     return {key: values[key] for key, _ in definition.columns}
 
 
+def _tradable_list(count, status="AKTİF"):
+    rows = [{"fonKod": f"F{index:04}", "durum": status} for index in range(count)]
+    return {"errorCode": None, "errorMessage": None, "data": rows}
+
+
 class FakeResponse:
     def __init__(self, payload):
         self.payload = payload
@@ -61,17 +74,24 @@ class FakeResponse:
 
 
 class RecordingOpener:
-    def __init__(self, *, rows=1500, open_rows=None):
+    def __init__(self, *, rows=1500, open_rows=None, tradable=None):
         self.rows = rows
         self.open_rows = open_rows
+        self.tradable = tradable
         self.requests = []
+        self.urls = []
 
     def __call__(self, request, *, timeout):
         payload = json.loads(request.data.decode("utf-8"))
         self.requests.append((payload, timeout))
+        self.urls.append(request.full_url)
+        if request.full_url == TRADABLE_FUNDS_URL:
+            return FakeResponse(
+                _tradable_list(self.rows) if self.tradable is None else self.tradable
+            )
         if payload["filters"]["islem"] == 1:
-            minimum = 500 if payload["fundType"] == "YAT" else 250
-            count = minimum if self.open_rows is None else self.open_rows
+            default = 800 if payload["fundType"] == "YAT" else 250
+            count = default if self.open_rows is None else self.open_rows
             return FakeResponse(
                 [_row(f"F{index:04}", OPEN_CODES_EXPORT) for index in range(count)]
             )
@@ -118,9 +138,11 @@ def test_download_web_export_bundle_renders_valid_canonical_csvs(tmp_path):
         "islem_goren.csv",
     }
     assert (tmp_path / "getiri.csv").read_bytes().startswith(b"\xef\xbb\xbf")
-    assert len(opener.requests) == 4
-    assert {payload["fundType"] for payload, _ in opener.requests} == {"YAT"}
-    assert [payload["filters"]["islem"] for payload, _ in opener.requests] == [
+    assert opener.urls == [TEFAS_EXPORT_URL] * 4 + [TRADABLE_FUNDS_URL]
+    assert opener.requests[4][0] == {}
+    exports = opener.requests[:4]
+    assert {payload["fundType"] for payload, _ in exports} == {"YAT"}
+    assert [payload["filters"]["islem"] for payload, _ in exports] == [
         None,
         None,
         None,
@@ -139,7 +161,7 @@ def test_download_web_export_bundle_requests_all_befas_transaction_statuses(tmp_
 
     download_web_export_bundle("befas", tmp_path, opener=opener)
 
-    assert len(opener.requests) == 4
+    assert opener.urls == [TEFAS_EXPORT_URL] * 4
     payloads = [request[0] for request in opener.requests]
     assert {payload["fundType"] for payload in payloads} == {"EMK"}
     assert [payload["filters"]["islem"] for payload in payloads] == [None, None, None, 1]
@@ -166,7 +188,7 @@ def test_download_web_export_bundle_ignores_up_to_sixty_tefas_code_set_differenc
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload = response.payload[:-60]
         return response
 
@@ -189,7 +211,7 @@ def test_download_web_export_bundle_rejects_more_than_sixty_tefas_code_set_diffe
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload = response.payload[:-61]
         return response
 
@@ -206,7 +228,7 @@ def test_download_web_export_bundle_ignores_up_to_five_befas_code_set_difference
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload = response.payload[:-5]
         return response
 
@@ -229,7 +251,7 @@ def test_download_web_export_bundle_rejects_more_than_five_befas_code_set_differ
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload = response.payload[:-6]
         return response
 
@@ -275,7 +297,7 @@ def _dropping_first_fee_rows(opener, count):
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload = response.payload[count:]
         return response
 
@@ -289,7 +311,7 @@ def test_download_web_export_bundle_drops_up_to_five_unaligned_open_codes(tmp_pa
 
     contents = (tmp_path / "islem_goren.csv").read_text(encoding="utf-8-sig")
     assert validate_bundle(tmp_path, "tefas").has_open_codes
-    assert "Toplam Kayıt Sayısı:,495" in contents
+    assert "Toplam Kayıt Sayısı:,795" in contents
     assert "F0004" not in contents
     assert "F0005" in contents
 
@@ -301,11 +323,72 @@ def test_download_web_export_bundle_rejects_six_unaligned_open_codes(tmp_path):
         download_web_export_bundle("tefas", tmp_path, opener=opener)
 
 
+def _open_codes_in(bundle_dir):
+    return set(read_open_codes(bundle_dir / OPEN_CODES_FILENAME)["fon_kodu"])
+
+
+def test_download_web_export_bundle_drops_open_funds_closed_to_buying(tmp_path):
+    tradable = _tradable_list(1500)
+    tradable["data"] = [
+        row for row in tradable["data"] if row["fonKod"] not in {"F0000", "F0001"}
+    ]
+    tradable["data"][0]["durum"] = "PASİF"  # F0002
+
+    download_web_export_bundle("tefas", tmp_path, opener=RecordingOpener(tradable=tradable))
+
+    # F0800 and up are tradable in the list but not open in the export.
+    assert _open_codes_in(tmp_path) == {f"F{index:04}" for index in range(3, 800)}
+    assert validate_bundle(tmp_path, "tefas").row_count == 1500
+
+
+def test_download_web_export_bundle_accepts_the_smallest_tradable_list(tmp_path):
+    opener = RecordingOpener(tradable=_tradable_list(MIN_TRADABLE_TEFAS_FUNDS))
+
+    download_web_export_bundle("tefas", tmp_path, opener=opener)
+
+    assert len(_open_codes_in(tmp_path)) == MIN_TRADABLE_TEFAS_FUNDS
+
+
+@pytest.mark.parametrize(
+    ("tradable", "message"),
+    [
+        (_tradable_list(MIN_TRADABLE_TEFAS_FUNDS - 1), "only 749 open funds as tradable"),
+        (_tradable_list(1500, status="PASİF"), "only 0 open funds as tradable"),
+        ({"errorCode": "E1", "data": None}, "unexpected response for tradable funds"),
+        ({"data": ["F0000"]}, "unexpected response for tradable funds"),
+        ([], "unexpected response for tradable funds"),
+    ],
+)
+def test_download_web_export_bundle_rejects_an_unusable_tradable_list(
+    tmp_path, tradable, message
+):
+    with pytest.raises(WebExportError, match=message):
+        download_web_export_bundle(
+            "tefas", tmp_path, opener=RecordingOpener(tradable=tradable)
+        )
+
+    assert not list(tmp_path.iterdir())
+
+
+def test_download_web_export_bundle_blanks_missing_risk_of_a_fund_closed_to_buying(
+    tmp_path,
+):
+    tradable = _tradable_list(1500)
+    del tradable["data"][0]
+    opener = _with_risk(RecordingOpener(tradable=tradable), "F0000", "-")
+
+    download_web_export_bundle("tefas", tmp_path, opener=opener)
+
+    assert validate_bundle(tmp_path, "tefas").row_count == 1500
+
+
 def _with_risk(opener, code, risk):
     original_call = opener.__call__
 
     def set_risk(request, *, timeout):
         response = original_call(request, timeout=timeout)
+        if request.full_url == TRADABLE_FUNDS_URL:
+            return response
         for row in response.payload:
             if row["fonKodu"] == code and "riskDegeri" in row:
                 row["riskDegeri"] = risk
@@ -371,7 +454,7 @@ def test_download_web_export_bundle_keeps_row_floor_after_alignment(tmp_path):
     def mismatch(request, *, timeout):
         response = original_call(request, timeout=timeout)
         payload = json.loads(request.data.decode("utf-8"))
-        if payload["listingType"] == "management":
+        if payload.get("listingType") == "management":
             response.payload[0]["fonKodu"] = "DIFFERENT"
         return response
 

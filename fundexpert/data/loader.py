@@ -43,7 +43,8 @@ YONETIM_RENAME: dict[str, str] = {
     # "Yıllık Getiri Oranı (%)" intentionally dropped — redundant with getiri.csv
 }
 
-# Optional bundle file: the codes of funds open to the platform (işlem gören).
+# Optional bundle file: the codes of funds open to the platform (işlem gören);
+# for TEFAS only those that could be bought at export time.
 OPEN_CODES_FILENAME = "islem_goren.csv"
 OPEN_CODES_RENAME: dict[str, str] = {"Fon Kodu": "fon_kodu"}
 
