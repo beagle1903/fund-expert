@@ -149,8 +149,9 @@ def apply_negative_news_penalty(
 
     prefix_to_indices = {}
     for idx in top_indices:
-        fon_adi = fon_adi_col.at[idx]
-        prefix = extract_company_prefix(fon_adi)
+        # The founder groups every spelling of a company's fund titles into one search.
+        kurucu = adjusted.at[idx, "kurucu"] if "kurucu" in adjusted.columns else None
+        prefix = extract_company_prefix(kurucu) or extract_company_prefix(fon_adi_col.at[idx])
         if prefix:
             prefix_to_indices.setdefault(prefix, []).append((
                 idx, fon_kodu_col.at[idx], score_col.at[idx]
