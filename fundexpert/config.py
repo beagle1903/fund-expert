@@ -10,6 +10,8 @@ from dataclasses import dataclass
 class ScoringConfig:
     priority_weights: dict[str, float]
     risk_level_lambdas: dict[str, float]
+    # Highest SRRI value each risk level may pick; None means no limit.
+    risk_level_max_srri: dict[str, int | None]
     horizon_buckets: dict[str, tuple[str, ...]]
 
 # Length in years of each cumulative return column a horizon bucket can use.
@@ -37,6 +39,11 @@ DEFAULT_SCORING_CONFIG = ScoringConfig(
         "low": 0.60,
         "medium": 0.25,
         "high": 0.05,
+    },
+    risk_level_max_srri={
+        "low": 3,
+        "medium": 5,
+        "high": None,
     },
     horizon_buckets={
         "short":  ("ret_1m", "ret_3m"),

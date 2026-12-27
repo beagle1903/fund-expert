@@ -56,6 +56,14 @@ export const PRIORITY_OPTIONS = [
   { value: 'high', label: 'High' },
 ];
 
+// Highest fund risk rating (SRRI, 1-7) each level can pick; keep it in step
+// with `risk_level_max_srri` in fundexpert/config.py.
+export const RISK_LEVEL_OPTIONS = [
+  { value: 'low', label: 'Low (rated 3 or lower)' },
+  { value: 'medium', label: 'Medium (rated 5 or lower)' },
+  { value: 'high', label: 'High (no limit)' },
+];
+
 const DIVERSIFICATION_CAPS = {
   strict: [2, 2, 2],
   balanced: [2, 3, 4],

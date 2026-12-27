@@ -81,6 +81,51 @@ describe('PortfolioTable', () => {
     expect(screen.getByText(text)).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'empty_pool',
+      0,
+      'No candidate funds rated 3 or lower were left to pick from, so the portfolio is empty.',
+    ],
+    [
+      'partial_portfolio',
+      2,
+      'Picked 2 of 8 requested funds, limited by the risk limit (3 at most), the candidate pool or the strategy and sector caps.',
+    ],
+  ])('names the risk limit in the %s warning', (code, picked, text) => {
+    render(
+      <PortfolioTable
+        header={{
+          ...header,
+          max_risk: 3,
+          excluded_risk: 4,
+          warning: { code, picked, requested: 8 },
+        }}
+        hitsForRender={{}}
+        weighted={picked === 0 ? [] : weighted}
+      />,
+    );
+
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it('does not blame a risk limit that removed no fund', () => {
+    render(
+      <PortfolioTable
+        header={{
+          ...header,
+          max_risk: 5,
+          excluded_risk: 0,
+          warning: { code: 'partial_portfolio', picked: 1, requested: 8 },
+        }}
+        hitsForRender={{}}
+        weighted={weighted}
+      />,
+    );
+
+    expect(screen.getByText(/^Picked 1 of 8/)).not.toHaveTextContent('risk limit');
+  });
+
   it('shows LLM reasons and the quant picks it left out', () => {
     render(
       <PortfolioTable

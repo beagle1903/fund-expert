@@ -32,7 +32,7 @@ from fundexpert.select.strategy import bucket_from_names
 from fundexpert.select.weights import compute_weights
 from fundexpert.data.merge import clean_candidates
 from fundexpert.founders import filter_by_founder, validate_founder
-from fundexpert.eligibility import filter_by_investor_type
+from fundexpert.eligibility import filter_by_investor_type, filter_by_max_risk
 from fundexpert.fund_scope import filter_by_fund_scope
 from fundexpert.utils.text import turkish_upper_series
 
@@ -126,6 +126,9 @@ def run_pipeline(
     candidates = clean_candidates(candidates)
 
     horizoned, excluded_horizon = apply_horizon(candidates, config.horizon, config.scoring_config)
+
+    max_risk = config.scoring_config.risk_level_max_srri[config.risk_level]
+    horizoned, excluded_risk = filter_by_max_risk(horizoned, max_risk)
 
     scored = score_candidates(
         horizoned,
@@ -242,6 +245,8 @@ def run_pipeline(
         "max_per_sector": max_per_sector,
         "warning": warning,
         "excluded_horizon": excluded_horizon,
+        "max_risk": max_risk,
+        "excluded_risk": excluded_risk,
         "selection_mode": config.selection_mode,
     }
     if config.selection_mode == "llm":

@@ -116,3 +116,9 @@ def test_resolve_diversification_caps_rejects_invalid_inputs(
             max_per_type=max_per_type,
             max_per_sector=max_per_sector,
         )
+
+
+def test_every_risk_level_has_a_limit_entry():
+    scoring = config.DEFAULT_SCORING_CONFIG
+    assert scoring.risk_level_max_srri == {"low": 3, "medium": 5, "high": None}
+    assert scoring.risk_level_max_srri.keys() == scoring.risk_level_lambdas.keys()

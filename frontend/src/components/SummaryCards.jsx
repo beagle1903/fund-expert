@@ -44,6 +44,12 @@ export default function SummaryCards({ header, newsMeta, snapshot }) {
         <ShieldAlert size={24} color="var(--warning)" />
         <div className="stat-value">{header.risk_level.toUpperCase()}</div>
         <div className="stat-label">Target Risk</div>
+        {header.max_risk && (
+          <div className="stat-note">
+            Rated {header.max_risk} or lower · {header.excluded_risk} higher or
+            unrated {header.excluded_risk === 1 ? 'fund' : 'funds'} excluded
+          </div>
+        )}
       </div>
       <div className="glass-panel stat-card">
         <Newspaper

@@ -78,12 +78,12 @@ def render_portfolio(
             f"Aday havuzu: {header['candidate_total']} → "
             f"{header.get('candidate_after_founder', header['candidate_total'])} "
             f"(kurucu filtresi) → {header['candidate_kept']} "
-            f"(NaN/vade filtreleri sonrası)"
+            f"(NaN/vade/risk filtreleri sonrası)"
         )
     else:
         console.print(
             f"Aday havuzu: {header['candidate_total']} → {header['candidate_kept']} "
-            f"(NaN/vade filtreleri sonrası)"
+            f"(NaN/vade/risk filtreleri sonrası)"
         )
     if header.get("investor_type") == "qualified":
         console.print("Yatırımcı: nitelikli (Serbest fonlar dahil)")
@@ -92,6 +92,12 @@ def render_portfolio(
             f"Yatırımcı: bireysel  •  {header['excluded_qualified_only']} Serbest fon "
             f"(nitelikli yatırımcıya özel) hariç tutuldu; dahil etmek için "
             f"--qualified-investor"
+        )
+
+    if header.get("max_risk"):
+        console.print(
+            f"Risk sınırı: en fazla {header['max_risk']}  •  {header['excluded_risk']} fon "
+            f"(riski daha yüksek veya risk değeri yok) hariç tutuldu"
         )
 
     llm_mode = bool(selection_meta and selection_meta.get("mode") == "llm")

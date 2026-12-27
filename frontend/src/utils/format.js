@@ -23,12 +23,12 @@ export function describeFailedSearches(newsMeta) {
   };
 }
 
-export function describeSelectionWarning({ code, picked, requested }) {
+export function describeSelectionWarning({ code, picked, requested }, maxRisk) {
   switch (code) {
     case 'empty_pool':
-      return 'No candidate funds were left to pick from, so the portfolio is empty.';
+      return `No candidate funds${maxRisk ? ` rated ${maxRisk} or lower` : ''} were left to pick from, so the portfolio is empty.`;
     case 'partial_portfolio':
-      return `Picked ${picked} of ${requested} requested funds, limited by the candidate pool or the strategy and sector caps.`;
+      return `Picked ${picked} of ${requested} requested funds, limited by ${maxRisk ? `the risk limit (${maxRisk} at most), ` : ''}the candidate pool or the strategy and sector caps.`;
     default:
       // A newer API can send a code this page does not know yet.
       return `Picked ${picked} of ${requested} requested funds (${code}).`;

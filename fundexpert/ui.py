@@ -4,13 +4,18 @@ import sys
 from collections.abc import Callable, Iterable
 from typing import Any
 
-from fundexpert.config import LAST_RUN_FILE
+from fundexpert.config import DEFAULT_SCORING_CONFIG, LAST_RUN_FILE
 from fundexpert.founders import founder_choices
 
 UNIVERSE_CHOICES = ["tefas", "befas", "both"]
 PRIORITY_CHOICES = ["low", "medium", "high"]
 HORIZON_CHOICES = ["short", "medium", "long"]
 ALL_FOUNDERS = "__all__"
+
+
+def risk_choice_title(level: str) -> str:
+    limit = DEFAULT_SCORING_CONFIG.risk_level_max_srri[level]
+    return f"{level} (en fazla risk {limit})" if limit else f"{level} (sınır yok)"
 
 
 def load_last_run_state() -> dict[str, Any]:
@@ -82,8 +87,12 @@ def prompt_user(
         founders[selected_universe] = None if founder == ALL_FOUNDERS else founder
 
     risk_level = questionary.select(
-        "Risk seviyesi (yüksek = yüksek risk tolere edilir):",
-        choices=PRIORITY_CHOICES, default=last.get("risk_level", "medium"),
+        "Risk seviyesi (seçilebilecek en yüksek fon riski, 1-7):",
+        choices=[
+            questionary.Choice(risk_choice_title(level), value=level)
+            for level in PRIORITY_CHOICES
+        ],
+        default=last.get("risk_level", "medium"),
     ).ask()
     if risk_level is None:
         return None

@@ -271,19 +271,37 @@ def test_founder_prompt_hides_founders_with_only_serbest_funds(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("code", "picked", "expected"),
+    ("code", "picked", "max_risk", "excluded_risk", "expected"),
     [
-        ("empty_pool", 0, "Uyarı (tefas): Aday havuzu boş — portföy oluşturulamadı."),
+        ("empty_pool", 0, 5, 0, "Uyarı (tefas): Aday havuzu boş — portföy oluşturulamadı."),
+        (
+            "empty_pool",
+            0,
+            3,
+            7,
+            "Uyarı (tefas): Aday havuzu boş (en fazla risk 3) — portföy oluşturulamadı.",
+        ),
         (
             "partial_portfolio",
             2,
+            3,
+            7,
+            "Uyarı (tefas): İstenen 8 fon yerine 2 fon seçildi — "
+            "fon sayısını risk sınırı (en fazla 3), aday havuzu veya "
+            "strateji/sektör limitleri sınırladı.",
+        ),
+        (
+            "partial_portfolio",
+            2,
+            None,
+            0,
             "Uyarı (tefas): İstenen 8 fon yerine 2 fon seçildi — "
             "fon sayısını aday havuzu veya strateji/sektör limitleri sınırladı.",
         ),
     ],
 )
 def test_main_words_selection_warnings_in_turkish(
-    monkeypatch, capsys, stub_cli_candidate_load, code, picked, expected
+    monkeypatch, capsys, stub_cli_candidate_load, code, picked, max_risk, excluded_risk, expected
 ):
     monkeypatch.setattr("sys.argv", ["fundexpert"])
     monkeypatch.setattr("fundexpert.cli.prompt_user", lambda *_args, **_kwargs: _CLI_ANSWERS)
@@ -294,7 +312,11 @@ def test_main_words_selection_warnings_in_turkish(
         "fundexpert.cli.run_pipeline",
         lambda **kwargs: PipelineResult(
             weighted=pd.DataFrame(),
-            header={"warning": SelectionWarning(code=code, picked=picked, requested=8)},
+            header={
+                "warning": SelectionWarning(code=code, picked=picked, requested=8),
+                "max_risk": max_risk,
+                "excluded_risk": excluded_risk,
+            },
             hits_for_render={},
             news_meta={"enabled": False},
         ),
@@ -478,7 +500,7 @@ def test_run_pipeline_with_news_shifts_picks_when_top_fund_has_negative_news(
     # exactly that fund and verify the next run picks something else.
     candidates = _load_one("tefas")
 
-    res_no_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="medium", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2, 11, 42),
+    res_no_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="high", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2, 11, 42),
         news_enabled=False, news_api_key=None))
     leader_code = res_no_news.weighted.iloc[0]["fon_kodu"]
     leader_prefix = res_no_news.weighted.iloc[0]["fon_adi"].split()[0] + " FON"
@@ -492,7 +514,7 @@ def test_run_pipeline_with_news_shifts_picks_when_top_fund_has_negative_news(
     with patch("fundexpert.news.penalty.query_negative_news", side_effect=fake_query):
         candidates = _load_one("tefas")
 
-        res_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="medium", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2, 11, 42),
+        res_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="high", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2, 11, 42),
             news_enabled=True, news_api_key="tvly-test"))
     assert res_no_news.hits_for_render == {}
     assert res_no_news.weighted.iloc[0]["fon_kodu"] != res_news.weighted.iloc[0]["fon_kodu"]
@@ -506,7 +528,7 @@ def test_run_pipeline_news_meta_populates_displaced_when_top_fund_dropped(
 
     candidates = _load_one("tefas")
 
-    res_no_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="medium", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2),
+    res_no_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="high", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2),
         news_enabled=False, news_api_key=None))
     leader_code = res_no_news.weighted.iloc[0]["fon_kodu"]
     leader_prefix = res_no_news.weighted.iloc[0]["fon_adi"].split()[0] + " FON"
@@ -520,7 +542,7 @@ def test_run_pipeline_news_meta_populates_displaced_when_top_fund_dropped(
     with patch("fundexpert.news.penalty.query_negative_news", side_effect=fake_query):
         candidates = _load_one("tefas")
 
-        res_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="medium", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2),
+        res_news = run_pipeline(candidates=candidates, config=PipelineConfig(universe="tefas", risk_level="high", horizon="medium", volume_priority="medium", fee_priority="medium", momentum_priority="medium", n=1, max_per_type=2, now=datetime(2026, 5, 2),
             news_enabled=True, news_api_key="tvly-test"))
 
     assert res_news.weighted.iloc[0]["fon_kodu"] != leader_code
@@ -872,7 +894,8 @@ def test_prompt_offers_only_the_founders_it_is_given():
     assert asked == ["tefas"]
     assert answers["founders"] == {"tefas": None}
     offered = [call.kwargs["value"] for call in qmock.Choice.call_args_list]
-    assert offered == ["__all__", *_PRESENT_FOUNDERS]
+    # The risk prompt that follows offers its levels as Choice objects too.
+    assert offered == ["__all__", *_PRESENT_FOUNDERS, "low", "medium", "high"]
     # A remembered founder that is no longer offered falls back to "all".
     assert qmock.select.call_args_list[1].kwargs["default"] == "__all__"
 

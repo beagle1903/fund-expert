@@ -160,7 +160,9 @@ def test_reads_do_not_check_the_origin(client):
 
 
 def test_generate_returns_projected_contract_and_snapshot(client):
-    response = client.post("/api/generate", json={"universe": "tefas"})
+    response = client.post(
+        "/api/generate", json={"universe": "tefas", "risk_level": "high"}
+    )
 
     assert response.status_code == 200
     body = response.json()
@@ -683,6 +685,16 @@ def test_generate_reports_an_empty_pool_as_code_and_numbers(client, monkeypatch)
     }
 
 
+def test_generate_reports_the_risk_limit_and_what_it_removed(client):
+    low = client.post("/api/generate", json={"universe": "tefas", "risk_level": "low"}).json()
+    high = client.post("/api/generate", json={"universe": "tefas", "risk_level": "high"}).json()
+
+    # Fixture risk ratings: AAA 4, BBB 6, CCC 2.
+    assert [fund["fon_kodu"] for fund in low["weighted"]] == ["CCC"]
+    assert (low["header"]["max_risk"], low["header"]["excluded_risk"]) == (3, 2)
+    assert (high["header"]["max_risk"], high["header"]["excluded_risk"]) == (None, 0)
+
+
 def test_generate_rejects_founder_outside_active_universe(client):
     response = client.post(
         "/api/generate",
@@ -962,10 +974,9 @@ def test_generate_defaults_to_open_funds_and_all_widens_the_pool(
 ):
     _with_open_codes(monkeypatch, universe, [True, True, False])
 
-    default = client.post("/api/generate", json={"universe": universe, "n": 2})
-    widened = client.post(
-        "/api/generate", json={"universe": universe, "fund_scope": "all", "n": 2}
-    )
+    request = {"universe": universe, "n": 2, "risk_level": "high"}
+    default = client.post("/api/generate", json=request)
+    widened = client.post("/api/generate", json={**request, "fund_scope": "all"})
 
     assert default.status_code == 200
     assert default.json()["header"]["fund_scope"] == "open"

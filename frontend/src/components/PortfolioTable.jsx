@@ -116,7 +116,11 @@ export default function PortfolioTable({ header, hitsForRender, selection, weigh
       {header.warning && (
         <div className="portfolio-warning">
           <AlertTriangle size={16} />
-          {describeSelectionWarning(header.warning)}
+          {describeSelectionWarning(
+            header.warning,
+            // The limit is a cause only when it removed funds.
+            header.excluded_risk > 0 ? header.max_risk : null,
+          )}
         </div>
       )}
       <div className="data-table-container">

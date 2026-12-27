@@ -303,3 +303,16 @@ def test_render_lists_raw_figures_per_pick_with_dash_for_missing(capsys):
     assert "yıllıklandırılmış ortalama getirisi" in " ".join(out.split())
     assert "AAA  Ort. yıllık getiri %12,35  •  Ücret %1,95  •  Büyüklük 1.234.567.890 TL" in out
     assert "BBB  Ort. yıllık getiri -  •  Ücret %2,20  •  Büyüklük -" in out
+
+
+def test_render_header_names_the_risk_limit(capsys):
+    header = {**_header(), "risk_level": "low", "max_risk": 3, "excluded_risk": 41}
+    render_portfolio(_selected(), header, news=None)
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Risk sınırı: en fazla 3 • 41 fon" in out
+
+
+def test_render_header_omits_the_risk_limit_when_there_is_none(capsys):
+    header = {**_header(), "max_risk": None, "excluded_risk": 0}
+    render_portfolio(_selected(), header, news=None)
+    assert "Risk sınırı" not in capsys.readouterr().out

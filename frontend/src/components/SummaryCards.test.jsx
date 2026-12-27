@@ -61,3 +61,31 @@ describe('SummaryCards news card', () => {
     expect(renderNewsCard({ enabled: false, key_present: null })).toHaveTextContent(/^OFFNews Penalties$/);
   });
 });
+
+describe('SummaryCards risk card', () => {
+  function renderRiskCard(risk) {
+    render(
+      <SummaryCards
+        header={{ candidate_kept: 90, candidate_total: 100, ...risk }}
+        newsMeta={{ enabled: false }}
+        snapshot={{ exported_at: '2026-05-02T11:02:13', source: 'legacy' }}
+      />,
+    );
+    return screen.getByText('Target Risk').parentElement;
+  }
+
+  it.each([
+    [41, '41 higher or unrated funds excluded'],
+    [1, '1 higher or unrated fund excluded'],
+  ])('names the limit and the %i excluded', (excluded, text) => {
+    const card = renderRiskCard({ risk_level: 'low', max_risk: 3, excluded_risk: excluded });
+
+    expect(card).toHaveTextContent(`LOWTarget RiskRated 3 or lower · ${text}`);
+  });
+
+  it('shows no limit for high risk', () => {
+    const card = renderRiskCard({ risk_level: 'high', max_risk: null, excluded_risk: 0 });
+
+    expect(card).toHaveTextContent(/^HIGHTarget Risk$/);
+  });
+});
