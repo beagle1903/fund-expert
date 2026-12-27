@@ -66,9 +66,9 @@ validation succeeds.
 Fundexpert can also acquire the three-file bundle through the same web-export
 transport used by the TEFAS returns page. The transport is undocumented and is
 not an official public API, so schema drift or access failures are treated as a
-hard refresh failure. It makes exactly four requests per selected universe (the
+hard refresh failure. It makes exactly four export requests per selected universe (the
 three views for all funds, plus the codes of funds open to the platform). A
-TEFAS refresh makes a fifth request for the list of funds that can be bought now,
+TEFAS refresh makes one more request, for the list of funds that can be bought now,
 because TEFAS still calls funds open when they are closed to buying, for example
 in liquidation. It keeps only the open codes on that list and fails when fewer
 than 750 remain. BEFAS has no such check. Every refresh enforces minimum row

@@ -239,7 +239,9 @@ def _request_tradable_codes(
         opener=opener,
         timeout_seconds=timeout_seconds,
     )
-    rows = parsed.get("data") if isinstance(parsed, dict) else None
+    rows = None
+    if isinstance(parsed, dict) and not (parsed.get("error") or parsed.get("errorCode")):
+        rows = parsed.get("data")
     if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
         raise WebExportError(
             "TEFAS returned an unexpected response for tradable funds."
@@ -348,7 +350,7 @@ def _keep_tradable_rows(
     kept = [row for row in open_rows if str(row.get("fonKodu", "")) in tradable_codes]
     if len(kept) < MIN_TRADABLE_TEFAS_FUNDS:
         raise WebExportError(
-            f"TEFAS lists only {len(kept)} open funds as tradable; "
+            f"TEFAS lists only {len(kept)} of {len(open_rows)} open funds as tradable; "
             f"expected at least {MIN_TRADABLE_TEFAS_FUNDS}."
         )
     return kept

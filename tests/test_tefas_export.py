@@ -352,9 +352,11 @@ def test_download_web_export_bundle_accepts_the_smallest_tradable_list(tmp_path)
 @pytest.mark.parametrize(
     ("tradable", "message"),
     [
-        (_tradable_list(MIN_TRADABLE_TEFAS_FUNDS - 1), "only 749 open funds as tradable"),
-        (_tradable_list(1500, status="PASİF"), "only 0 open funds as tradable"),
-        ({"errorCode": "E1", "data": None}, "unexpected response for tradable funds"),
+        (_tradable_list(MIN_TRADABLE_TEFAS_FUNDS - 1), "only 749 of 800 open funds as tradable"),
+        (_tradable_list(1500, status="PASİF"), "only 0 of 800 open funds as tradable"),
+        ({"data": None}, "unexpected response for tradable funds"),
+        ({**_tradable_list(1500), "errorCode": "E1"}, "unexpected response for tradable"),
+        ({**_tradable_list(1500), "error": True}, "unexpected response for tradable"),
         ({"data": ["F0000"]}, "unexpected response for tradable funds"),
         ([], "unexpected response for tradable funds"),
     ],
@@ -367,6 +369,23 @@ def test_download_web_export_bundle_rejects_an_unusable_tradable_list(
             "tefas", tmp_path, opener=RecordingOpener(tradable=tradable)
         )
 
+    assert not list(tmp_path.iterdir())
+
+
+def test_download_web_export_bundle_fails_when_only_the_tradable_list_is_unreachable(
+    tmp_path,
+):
+    exports = RecordingOpener()
+
+    def fail_on_list(request, *, timeout):
+        if request.full_url == TRADABLE_FUNDS_URL:
+            raise URLError("offline")
+        return exports(request, timeout=timeout)
+
+    with pytest.raises(WebExportError, match="could not be reached for tradable funds"):
+        download_web_export_bundle("tefas", tmp_path, opener=fail_on_list)
+
+    assert len(exports.requests) == 4
     assert not list(tmp_path.iterdir())
 
 
