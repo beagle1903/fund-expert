@@ -123,7 +123,7 @@ describe('PortfolioTable', () => {
       <PortfolioTable header={header} hitsForRender={{}} weighted={weighted} />,
     );
 
-    expect(screen.queryByText('Avg return (6M & 1Y)')).not.toBeInTheDocument();
+    expect(screen.queryByText('Avg yearly return (6M & 1Y)')).not.toBeInTheDocument();
 
     await user.click(
       screen.getByRole('button', { name: /show score breakdown for AAA/i }),
@@ -131,10 +131,10 @@ describe('PortfolioTable', () => {
 
     expect(screen.getByText('Score contributions')).toBeInTheDocument();
     expect(screen.getByText('Fund figures')).toBeInTheDocument();
-    expect(screen.getByText('Avg return (6M & 1Y)').nextSibling).toHaveTextContent(
+    expect(screen.getByText('Avg yearly return (6M & 1Y)').nextSibling).toHaveTextContent(
       '28.20%',
     );
-    expect(screen.getByText(/not annualized/)).toBeInTheDocument();
+    expect(screen.getByText(/converted to a yearly rate/)).toBeInTheDocument();
     expect(screen.getByText('Management fee').nextSibling).toHaveTextContent('1.50%');
     const size = screen.getByText('Fund size').nextSibling;
     expect(size).toHaveTextContent('TRY 34.8M');
@@ -157,7 +157,7 @@ describe('PortfolioTable', () => {
       screen.getByRole('button', { name: /show score breakdown for AAA/i }),
     );
 
-    for (const label of ['Avg return (6M & 1Y)', 'Management fee', 'Fund size']) {
+    for (const label of ['Avg yearly return (6M & 1Y)', 'Management fee', 'Fund size']) {
       expect(screen.getByText(label).nextSibling).toHaveTextContent(/^—$/);
     }
   });
@@ -176,6 +176,6 @@ describe('PortfolioTable', () => {
       screen.getByRole('button', { name: /show score breakdown for AAA/i }),
     );
 
-    expect(screen.getByText('Avg return').nextSibling).toHaveTextContent('−3.46%');
+    expect(screen.getByText('Avg yearly return').nextSibling).toHaveTextContent('−3.46%');
   });
 });

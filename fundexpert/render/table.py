@@ -33,7 +33,7 @@ def _format_figures(row: pd.Series) -> str:
     fee = _tr_number(row.get("applied_management_fee_pct"), 2)
     aum = _tr_number(row.get("aum_last"), 0)
     return (
-        f"Ort. getiri {'%' + ret if ret else '-'}  •  "
+        f"Ort. yıllık getiri {'%' + ret if ret else '-'}  •  "
         f"Ücret {'%' + fee if fee else '-'}  •  "
         f"Büyüklük {aum + ' TL' if aum else '-'}"
     )
@@ -190,7 +190,7 @@ def render_portfolio(
                 f"  {escape(str(r['fon_kodu']))}  {_format_contributions(r)}"
             )
         console.print(
-            "\n[bold]Fon verileri[/bold]  (vade dönemlerinin ortalama getirisi / yönetim ücreti / fon büyüklüğü)"
+            "\n[bold]Fon verileri[/bold]  (vade dönemlerinin yıllıklandırılmış ortalama getirisi / yönetim ücreti / fon büyüklüğü)"
         )
         for _, r in selected.iterrows():
             console.print(f"  {escape(str(r['fon_kodu']))}  {_format_figures(r)}")

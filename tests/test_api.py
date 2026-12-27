@@ -190,7 +190,7 @@ def test_generate_returns_projected_contract_and_snapshot(client):
     }
     assert all(item["reason"] is None for item in body["weighted"])
     alpha = next(item for item in body["weighted"] if item["fon_kodu"] == "AAA")
-    assert alpha["horizon_return_pct"] == pytest.approx((16.20 + 40.20) / 2)
+    assert alpha["horizon_return_pct"] == pytest.approx(((1.162**2 - 1) * 100 + 40.20) / 2)
     assert alpha["management_fee_pct"] == pytest.approx(1.5)
     assert alpha["aum_try"] == pytest.approx(34848271.36)
     assert body["selection"]["mode"] == "quant"
