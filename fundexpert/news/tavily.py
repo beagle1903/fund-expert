@@ -1,8 +1,8 @@
 """Tavily search API client for the optional negative-news pass.
 
-Issues per-fund queries like
-    "AK PORTFÖY" (soruşturma OR dolandırıcılık OR ...)
-restricted to the last N days, with a small disk cache so repeated runs
+Issues per-company queries like
+    "Ak Portföy" soruşturma dolandırıcılık ...
+restricted to that exact phrase and the last N days, with a small disk cache so repeated runs
 within the TTL skip the network entirely. A search that gets no usable
 answer raises ``NewsSearchError``, so it never looks like "no negative
 news"; ``penalty.py`` counts it and the portfolio run goes on. This module
@@ -23,11 +23,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from fundexpert.utils.text import turkish_lower
+from fundexpert.news.match import mentions_keyword, news_name
 
+# Request and response fields: https://docs.tavily.com/documentation/api-reference/endpoint/search
 _TAVILY_ENDPOINT = "https://api.tavily.com/search"
 _USER_AGENT = "fundexpert/0.1 (+local)"
 _CACHE_NAME = re.compile(r"[0-9a-f]{64}\.json")
@@ -62,11 +64,30 @@ class NewsHit:
 
 
 def build_query(company_prefix: str, keywords: tuple[str, ...]) -> str:
-    """Combine the prefix with keyword OR-list using Tavily's query syntax."""
+    """Quote the company name for ``exact_match`` and add the keywords.
+
+    The keywords only steer the ranking, because Tavily documents no ``OR``;
+    ``_post_tavily`` checks that a result really contains one.
+    """
     if not company_prefix or not keywords:
         return ""
-    or_clause = " OR ".join(keywords)
-    return f'"{company_prefix}" ({or_clause})'
+    return f'"{news_name(company_prefix)}" {" ".join(keywords)}'
+
+
+def _build_payload(query: str, max_age_days: int, max_results: int,
+                   allowed_domains: tuple[str, ...]) -> dict:
+    payload: dict = {
+        "query": query,
+        "search_depth": "basic",
+        "max_results": max_results,
+        "exact_match": True,
+        "start_date": (date.today() - timedelta(days=max_age_days)).isoformat(),
+        # Without this, Tavily also returns pages it has no date for, however old.
+        "filter_by_published_date": True,
+    }
+    if allowed_domains:
+        payload["include_domains"] = list(allowed_domains)
+    return payload
 
 
 def _domain_of(url: str) -> str:
@@ -79,22 +100,23 @@ def _domain_of(url: str) -> str:
 
 
 def _parse_published(raw: str | None) -> datetime | None:
-    """Tavily emits ISO-ish dates; accept either full ISO or YYYY-MM-DD."""
+    """Tavily documents "Tue, 11 Mar 2025 17:00:00 GMT"; the cache holds ISO dates."""
     if not raw:
         return None
-    try:
-        # fromisoformat handles both "2026-01-15" and "2026-01-15T10:30:00".
-        return datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except (ValueError, TypeError):
-        return None
+    for parse in (datetime.fromisoformat, parsedate_to_datetime):
+        try:
+            return parse(raw)
+        except (ValueError, TypeError):
+            continue
+    return None
 
 
-def _cache_key(query: str, allowed_domains: tuple[str, ...],
+def _cache_key(payload: dict, keywords: tuple[str, ...],
                excluded_domain_substrings: tuple[str, ...]) -> str:
-    """Cache key includes filter config so changing it invalidates old entries."""
-    parts = [query, "|".join(sorted(allowed_domains)),
-             "|".join(sorted(excluded_domain_substrings))]
-    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+    """Hash the whole request (it holds no API key) and the client-side filters,
+    so changing any setting invalidates old entries."""
+    parts = [payload, keywords, sorted(excluded_domain_substrings)]
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def _hostname(url: str) -> str:
@@ -203,30 +225,23 @@ def _read_body(resp: http.client.HTTPResponse, deadline: float | None) -> bytes:
     return bytes(body)
 
 
-def _post_tavily(query: str, api_key: str, max_age_days: int,
-                 max_results: int, timeout_seconds: int,
-                 allowed_domains: tuple[str, ...] = (),
-                 keywords: tuple[str, ...] = (),
+def _post_tavily(payload: dict, api_key: str, timeout_seconds: int,
+                 keywords: tuple[str, ...],
                  deadline: float | None = None) -> list[NewsHit]:
     """Tavily POST with retries. Raises one of ``_SEARCH_FAILURES`` on failure."""
-    payload: dict = {
-        "api_key": api_key,
-        "query": query,
-        "search_depth": "basic",
-        "max_results": max_results,
-        "days": max_age_days,
-    }
-    if allowed_domains:
-        payload["include_domains"] = list(allowed_domains)
-    body = json.dumps(payload).encode("utf-8")
+    # http.client would reject such a key with an error that quotes it.
+    if not (api_key.isascii() and api_key.isprintable()):
+        raise NewsSearchError("API key has characters that a header cannot carry")
     req = urllib.request.Request(
         _TAVILY_ENDPOINT,
-        data=body,
+        data=json.dumps(payload).encode("utf-8"),
         headers={
             "Content-Type": "application/json",
             "User-Agent": _USER_AGENT,
         },
     )
+    # Unredirected: urllib would send a normal header on to a redirect target.
+    req.add_unredirected_header("Authorization", f"Bearer {api_key}")
     if not req.full_url.startswith("https://"):
         raise ValueError(f"Sadece HTTPS desteklenir, verilen URL: {req.full_url}")
     
@@ -261,17 +276,16 @@ def _post_tavily(query: str, api_key: str, max_age_days: int,
         raise NewsSearchError("response has no result list")
 
     valid_results = []
-    lower_keywords = [turkish_lower(k) for k in keywords]
     for r in data["results"]:
-        title = r.get("title", "").strip()
-        url = r.get("url", "")
-        content = r.get("content", "")
+        # Tavily can return empty fields for an exact match.
+        title = (r.get("title") or "").strip()
+        url = r.get("url") or ""
+        content = r.get("content") or ""
         if not title or not url:
             continue
             
         # Client-side validation: ensure at least one keyword is actually present
-        text_to_check = turkish_lower(title + " " + content)
-        if lower_keywords and not any(k in text_to_check for k in lower_keywords):
+        if not mentions_keyword(title + " " + content, keywords):
             continue
             
         valid_results.append(
@@ -316,7 +330,7 @@ def query_negative_news(
     excluded_domain_substrings: tuple[str, ...] = (),
     deadline: float | None = None,
 ) -> list[NewsHit]:
-    """Search Tavily for the company prefix + keyword OR-list.
+    """Search Tavily for negative news that names the company.
 
     Returns up to `max_results` hits from the last `max_age_days` days.
     Empty prefix or empty keywords → ``[]``. An empty list always means the
@@ -340,18 +354,16 @@ def query_negative_news(
     if not query:
         return []
 
-    key = _cache_key(query, allowed_domains, excluded_domain_substrings)
+    payload = _build_payload(query, max_age_days, max_results, allowed_domains)
+    key = _cache_key(payload, keywords, excluded_domain_substrings)
     cached = _read_cache(cache_dir, key, ttl_seconds)
     if cached is not None:
         return cached
 
     try:
         hits = _post_tavily(
-            query, api_key,
-            max_age_days=max_age_days,
-            max_results=max_results,
+            payload, api_key,
             timeout_seconds=timeout_seconds,
-            allowed_domains=allowed_domains,
             keywords=keywords,
             deadline=deadline,
         )

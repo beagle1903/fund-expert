@@ -99,7 +99,7 @@ class NewsConfig:
     total_time_limit_seconds: float = 30.0
     negative_news_keywords: tuple[str, ...] = (
         "soruşturma", "dolandırıcılık", "iflas", "dava",
-        "ceza", "fesih", "suspansiyon", "kapatma", "şikayet",
+        "ceza", "fesih", "şikayet", "suç duyurusu",
     )
     negative_news_penalty: float = 0.20
     domain_allowlist: tuple[str, ...] = (

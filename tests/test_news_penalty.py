@@ -199,6 +199,39 @@ def test_fund_with_empty_company_prefix_is_skipped(cache_dir):
     assert mock.call_count == 1
     assert mock.call_args.kwargs["company_prefix"] == "REAL PORTFÖY"
 
+
+def _queried_prefixes(df, cache_dir):
+    with patch("fundexpert.news.penalty.query_negative_news", return_value=[]) as mock:
+        _, _, counts = apply_negative_news_penalty(
+            df, top_k=len(df), api_key="k", news_config=NewsConfig(cache_dir=cache_dir),
+        )
+    assert counts.total == mock.call_count
+    return sorted(call.kwargs["company_prefix"] for call in mock.call_args_list)
+
+
+def test_one_query_per_founder_however_the_titles_spell_it(cache_dir):
+    df = pd.DataFrame({
+        "fon_kodu": ["A", "B", "C", "D"],
+        "fon_adi": ["AZIMUT PORTFÖY KAR PAYI FONU", "AZİMUT PORTFÖY KARMA FON",
+                    "AZİMUT PYŞ BİRİNCİ HİSSE FONU", "AK PORTFÖY FON"],
+        "kurucu": ["AZİMUT PORTFÖY YÖNETİMİ A.Ş."] * 3 + ["AK PORTFÖY YÖNETİMİ A.Ş."],
+        "score": [0.9, 0.8, 0.7, 0.6],
+    })
+    assert _queried_prefixes(df, cache_dir) == ["AK PORTFÖY", "AZİMUT PORTFÖY"]
+
+
+@pytest.mark.parametrize("missing", [None, pd.NA, float("nan")])
+def test_a_missing_founder_falls_back_to_the_fund_name(cache_dir, missing):
+    df = pd.DataFrame({
+        "fon_kodu": ["A", "B", "C"],
+        "fon_adi": ["AK PORTFÖY HİSSE FON", "AK PORTFÖY KARMA FON", "YENİ PORTFÖY FON"],
+        "kurucu": pd.Series(["AK PORTFÖY YÖNETİMİ A.Ş.", missing, missing], dtype=object),
+        "score": [0.9, 0.8, 0.7],
+    })
+    # B shares the search of A, so the founder still gets a single query.
+    assert _queried_prefixes(df, cache_dir) == ["AK PORTFÖY", "YENİ PORTFÖY"]
+
+
 def test_network_exception_is_caught_gracefully(scored, cache_dir, capsys):
     with patch("fundexpert.news.penalty.query_negative_news", side_effect=Exception("Network down")):
         out, hits, counts = apply_negative_news_penalty(
