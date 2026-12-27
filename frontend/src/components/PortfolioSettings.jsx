@@ -273,7 +273,7 @@ export default function PortfolioSettings({
             <div className="settings-section-heading">
               <div>
                 <h3 id="settings-priorities-title">Scoring priorities</h3>
-                <p>Choose the relative emphasis for volume, fees, and momentum.</p>
+                <p>Choose the relative emphasis for volume, management fee, and momentum.</p>
               </div>
             </div>
             <div className="settings-grid settings-grid-three">
@@ -285,7 +285,7 @@ export default function PortfolioSettings({
                 options={PRIORITY_OPTIONS}
               />
               <SelectField
-                label="Fees"
+                label="Management fee"
                 name="fee_priority"
                 value={draftConfig.fee_priority}
                 onChange={handleChange}

@@ -69,7 +69,7 @@ def render_portfolio(
     )
     console.print(
         f"Hacim önc.: {header['volume_priority']}  •  "
-        f"Ücret önc.: {header['fee_priority']}  •  N={header['n']}"
+        f"Yönetim ücreti önc.: {header['fee_priority']}  •  N={header['n']}"
     )
     founder = header.get("founder")
     if founder:

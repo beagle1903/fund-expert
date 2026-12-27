@@ -37,6 +37,11 @@ def _header():
     }
 
 
+def test_render_header_names_the_management_fee_priority(capsys):
+    render_portfolio(_selected(), _header(), news=None)
+    assert "Yönetim ücreti önc.: high" in capsys.readouterr().out
+
+
 def test_render_header_reports_serbest_funds_removed_for_retail(capsys):
     header = {**_header(), "investor_type": "retail", "excluded_qualified_only": 386}
     render_portfolio(_selected(), header, news=None)
