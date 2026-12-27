@@ -318,7 +318,9 @@ def _blank_closed_fund_risk(
     rows: list[dict[str, Any]],
     open_rows: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
-    """Blank the "-" and 0 risk some closed funds report; scoring treats blank as 7.
+    """Blank the "-" and 0 risk some closed funds report.
+
+    Low and medium risk runs leave a blank out; scoring treats it as 7.
 
     Open funds and any other value stay as sent, so validation can still reject them.
     """

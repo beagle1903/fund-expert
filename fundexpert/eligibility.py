@@ -1,4 +1,4 @@
-"""Drop funds the chosen investor type is not allowed to buy."""
+"""Drop funds the chosen investor type or risk level does not allow."""
 
 from __future__ import annotations
 
@@ -34,3 +34,16 @@ def filter_by_investor_type(
         raise ValueError(f"Unsupported investor type: {investor_type!r}.")
     qualified_only = is_qualified_only(candidates)
     return candidates[~qualified_only], int(qualified_only.sum())
+
+
+def filter_by_max_risk(
+    candidates: pd.DataFrame, max_risk: int | None
+) -> tuple[pd.DataFrame, int]:
+    """Return the funds rated ``max_risk`` or lower and how many were removed.
+
+    A fund without a rating goes too, because nothing shows it is within the limit.
+    """
+    if max_risk is None:
+        return candidates, 0
+    within = candidates["risk"] <= max_risk
+    return candidates[within], int((~within).sum())

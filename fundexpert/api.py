@@ -295,6 +295,10 @@ class PortfolioHeader(BaseModel):
     n: int
     warning: SelectionWarning | None
     excluded_horizon: int
+    # Highest SRRI value the risk level allows (None: no limit), and how many
+    # funds above it or without a rating were removed.
+    max_risk: int | None = None
+    excluded_risk: int = 0
     selection_mode: SelectionMode = "quant"
     llm_provider: LLMProvider | None = None
     llm_model: str | None = None

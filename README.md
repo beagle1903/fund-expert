@@ -6,7 +6,8 @@ FastAPI/React dashboard.
 
 The recommendation engine scores return, fund size, management fee, fund-flow
 momentum, and SRRI risk. It then applies independent strategy and sector
-diversification caps and assigns weights in 5% units.
+diversification caps and assigns weights in 5% units. A low-risk portfolio holds
+only funds rated 3 or lower on the 1-7 risk scale, a medium-risk one 5 or lower.
 
 ![Fundexpert dashboard showing a generated TEFAS portfolio with news-pass results](docs/screenshots/dashboard.png)
 
@@ -197,6 +198,10 @@ So a partial pass can pick different funds than a complete one.
   `founder` limits the candidate pool before cleaning, scoring, and selection.
   `investor_type` is `retail` (default, drops Serbest funds) or `qualified`;
   the response header carries `investor_type` and `excluded_qualified_only`.
+  `risk_level` is a hard limit on the official 1-7 risk rating: `low` picks only
+  funds rated 3 or lower, `medium` 5 or lower, and `high` has no limit. Unrated
+  funds count as above the limit. The header carries `max_risk` (`null` for no
+  limit) and `excluded_risk`, the number of funds removed.
   `news_meta` carries `searches_total`, `searches_failed` and
   `searches_timed_out`. They count searches, not funds, and the failed count
   includes the timed-out ones.

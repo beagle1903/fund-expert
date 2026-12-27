@@ -29,17 +29,22 @@ from fundexpert.ui import ensure_utf8_stdio, load_last_run_state, prompt_user, s
 from fundexpert.utils.rules import RulesError, UserRulesInvalidError, reload_rules
 
 _WARNING_TEXT: dict[WarningCode, str] = {
-    "empty_pool": "Aday havuzu boş — portföy oluşturulamadı.",
+    "empty_pool": "Aday havuzu boş{pool_limit} — portföy oluşturulamadı.",
     "partial_portfolio": (
         "İstenen {requested} fon yerine {picked} fon seçildi — "
-        "fon sayısını aday havuzu veya strateji/sektör limitleri sınırladı."
+        "fon sayısını {risk_limit}aday havuzu veya strateji/sektör limitleri sınırladı."
     ),
 }
 
 
-def _warning_text(warning: SelectionWarning) -> str:
+def _warning_text(warning: SelectionWarning, header: dict[str, Any]) -> str:
+    # Name the risk limit only when it removed funds; otherwise it is not a cause.
+    max_risk = header["max_risk"] if header.get("excluded_risk") else None
     return _WARNING_TEXT[warning.code].format(
-        picked=warning.picked, requested=warning.requested
+        picked=warning.picked,
+        requested=warning.requested,
+        pool_limit=f" (en fazla risk {max_risk})" if max_risk else "",
+        risk_limit=f"risk sınırı (en fazla {max_risk}), " if max_risk else "",
     )
 
 
@@ -238,7 +243,7 @@ def main() -> int:
             return 2
         warning = result.header.get("warning")
         if warning is not None:
-            print(f"Uyarı ({u}): {_warning_text(warning)}", file=sys.stderr)
+            print(f"Uyarı ({u}): {_warning_text(warning, result.header)}", file=sys.stderr)
 
         # Load previous run BEFORE saving current (so we retrieve the old one).
         previous_run = load_last_run(u, history_dir=HISTORY_DIR) if args.diff_last else None

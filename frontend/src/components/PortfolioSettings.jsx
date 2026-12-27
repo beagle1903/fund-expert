@@ -8,6 +8,7 @@ import {
   INVESTOR_TYPE_OPTIONS,
   LLM_PROVIDER_OPTIONS,
   PRIORITY_OPTIONS,
+  RISK_LEVEL_OPTIONS,
   SELECTION_MODE_OPTIONS,
   UNIVERSE_OPTIONS,
   getDiversificationCap,
@@ -247,7 +248,7 @@ export default function PortfolioSettings({
             <div className="settings-section-heading">
               <div>
                 <h3 id="settings-profile-title">Risk profile</h3>
-                <p>Set the time horizon and how much risk the score can tolerate.</p>
+                <p>Set the time horizon and the highest fund risk rating (1–7) a run may pick.</p>
               </div>
             </div>
             <div className="settings-grid settings-grid-two">
@@ -256,7 +257,7 @@ export default function PortfolioSettings({
                 name="risk_level"
                 value={draftConfig.risk_level}
                 onChange={handleChange}
-                options={PRIORITY_OPTIONS}
+                options={RISK_LEVEL_OPTIONS}
               />
               <SelectField
                 label="Horizon"

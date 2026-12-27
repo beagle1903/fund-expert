@@ -5,7 +5,7 @@ import pytest
 
 from fundexpert.data.loader import load_universe
 from fundexpert.data.merge import merge_universe
-from fundexpert.eligibility import filter_by_investor_type
+from fundexpert.eligibility import filter_by_investor_type, filter_by_max_risk
 from fundexpert.pipeline import PipelineConfig, run_pipeline
 from tests.live_data import requires_live_data
 
@@ -96,7 +96,7 @@ def _pipeline_candidates(fixtures_dir) -> pd.DataFrame:
 
 
 def test_pipeline_defaults_to_retail_and_reports_the_removed_count(fixtures_dir):
-    result = run_pipeline(_pipeline_candidates(fixtures_dir), _config())
+    result = run_pipeline(_pipeline_candidates(fixtures_dir), _config(risk_level="high"))
 
     assert set(result.weighted["fon_kodu"]) == {"BBB", "CCC"}
     assert result.header["investor_type"] == "retail"
@@ -129,3 +129,62 @@ def test_default_real_tefas_run_holds_no_serbest_fund():
     assert not retail.weighted["umbrella_type"].astype(str).str.contains("Serbest").any()
     assert retail.header["excluded_qualified_only"] > 0
     assert qualified.header["excluded_qualified_only"] == 0
+
+
+@pytest.mark.parametrize(
+    ("max_risk", "kept", "removed"),
+    [(3, ["A", "B"], 3), (5, ["A", "B", "C"], 2), (None, ["A", "B", "C", "D", "E"], 0)],
+)
+def test_filter_by_max_risk_keeps_the_limit_and_drops_unrated_funds(max_risk, kept, removed):
+    candidates = pd.DataFrame(
+        {"fon_kodu": list("ABCDE"), "risk": [1.0, 3.0, 4.0, 7.0, float("nan")]}
+    )
+
+    within, excluded = filter_by_max_risk(candidates, max_risk)
+
+    assert within["fon_kodu"].tolist() == kept
+    assert excluded == removed
+
+
+@pytest.mark.parametrize(
+    ("level", "max_risk", "codes", "excluded"),
+    [("low", 3, {"CCC"}, 2), ("medium", 5, {"AAA", "CCC"}, 1), ("high", None, {"AAA", "BBB", "CCC"}, 0)],
+)
+def test_pipeline_never_picks_above_the_risk_level_limit(
+    fixtures_dir, level, max_risk, codes, excluded
+):
+    # Fixture risk ratings: AAA 4, BBB 6, CCC 2.
+    result = run_pipeline(
+        _pipeline_candidates(fixtures_dir),
+        _config(risk_level=level, investor_type="qualified"),
+    )
+
+    assert set(result.weighted["fon_kodu"]) == codes
+    assert result.header["max_risk"] == max_risk
+    assert result.header["excluded_risk"] == excluded
+    assert result.header["candidate_kept"] == len(codes)
+
+
+@requires_live_data
+@pytest.mark.parametrize("universe", ["tefas", "befas"])
+@pytest.mark.parametrize(("level", "max_risk"), [("low", 3), ("medium", 5)])
+def test_real_run_stays_within_the_risk_limit(universe, level, max_risk):
+    from fundexpert.config import DATA_ROOT
+    from fundexpert.data.loader import load_candidates_for_universe
+
+    candidates = load_candidates_for_universe(universe, DATA_ROOT)
+    result = run_pipeline(
+        candidates,
+        _config(
+            universe=universe,
+            risk_level=level,
+            horizon="long",
+            n=20,
+            # Few strategies hold low-risk funds, so strict caps push the picks to the limit.
+            diversification_mode="strict",
+            validate_schemas=True,
+        ),
+    )
+
+    assert not result.weighted.empty
+    assert (result.weighted["risk"] <= max_risk).all()
