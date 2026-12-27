@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 
 import { HORIZON_OPTIONS } from '../config.js';
+import { describeSelectionWarning } from '../utils/format.js';
 
 const SIGNALS = [
   { key: 'return_contrib', label: 'Return', signed: false },
@@ -115,7 +116,7 @@ export default function PortfolioTable({ header, hitsForRender, selection, weigh
       {header.warning && (
         <div className="portfolio-warning">
           <AlertTriangle size={16} />
-          {header.warning}
+          {describeSelectionWarning(header.warning)}
         </div>
       )}
       <div className="data-table-container">

@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given, settings, HealthCheck, strategies as st
 from hypothesis.extra.pandas import column, data_frames
 
-from fundexpert.select.pick import pick_top
+from fundexpert.select.pick import SelectionWarning, pick_top
 
 
 @pytest.fixture
@@ -33,8 +33,7 @@ def test_pick_top_respects_cap_and_skips_capped_types(scored):
 def test_pick_top_returns_partial_with_warning_when_cap_blocks(scored):
     out, warning = pick_top(scored, n=5, max_per_type=1, max_per_sector=1)
     assert list(out["fon_kodu"]) == ["A", "D", "F"]
-    assert warning is not None
-    assert "3 of requested 5" in warning
+    assert warning == SelectionWarning(code="partial_portfolio", picked=3, requested=5)
 
 
 def test_pick_top_raises_value_error_if_n_gt_20(scored):
@@ -46,7 +45,7 @@ def test_pick_top_returns_empty_when_pool_empty():
     empty = pd.DataFrame(columns=["fon_kodu", "strategy", "sector", "score"])
     out, warning = pick_top(empty, n=3, max_per_type=2, max_per_sector=2)
     assert len(out) == 0
-    assert warning is not None
+    assert warning == SelectionWarning(code="empty_pool", picked=0, requested=3)
 
 
 def test_pick_top_caps_on_strategy_not_umbrella():

@@ -24,8 +24,23 @@ from fundexpert.llm.client import LLMError, api_key_from_env, provider_spec
 from fundexpert.pipeline import run_pipeline, PipelineConfig
 from fundexpert.render.diff import render_diff
 from fundexpert.render.table import render_portfolio
+from fundexpert.select.pick import SelectionWarning, WarningCode
 from fundexpert.ui import ensure_utf8_stdio, load_last_run_state, prompt_user, save_last_run_state
 from fundexpert.utils.rules import RulesError, UserRulesInvalidError, reload_rules
+
+_WARNING_TEXT: dict[WarningCode, str] = {
+    "empty_pool": "Aday havuzu boş — portföy oluşturulamadı.",
+    "partial_portfolio": (
+        "İstenen {requested} fon yerine {picked} fon seçildi — "
+        "fon sayısını aday havuzu veya strateji/sektör limitleri sınırladı."
+    ),
+}
+
+
+def _warning_text(warning: SelectionWarning) -> str:
+    return _WARNING_TEXT[warning.code].format(
+        picked=warning.picked, requested=warning.requested
+    )
 
 
 class _CliDataError(RuntimeError):
@@ -221,8 +236,9 @@ def main() -> int:
         except LLMError as exc:
             print(f"LLM seçimi başarısız ({u}): {exc}", file=sys.stderr)
             return 2
-        if result.header.get("warning"):
-            print(f"Uyarı ({u}): {result.header['warning']}", file=sys.stderr)
+        warning = result.header.get("warning")
+        if warning is not None:
+            print(f"Uyarı ({u}): {_warning_text(warning)}", file=sys.stderr)
 
         # Load previous run BEFORE saving current (so we retrieve the old one).
         previous_run = load_last_run(u, history_dir=HISTORY_DIR) if args.diff_last else None
