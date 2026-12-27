@@ -17,6 +17,8 @@ from fundexpert.data.loader import OPEN_CODES_FILENAME
 
 
 TEFAS_EXPORT_URL = "https://www.tefas.gov.tr/api/fund-returns/export"
+# The list of funds that can be bought, which the TEFAS fund pages load.
+TRADABLE_FUNDS_URL = "https://www.tefas.gov.tr/api/statistics/tefas/getFplFonList"
 FUND_TYPE_BY_UNIVERSE = {"tefas": "YAT", "befas": "EMK"}
 # Measured 2026-11-02: işlem gören / aligned Tümü is 1071 / 2099 for TEFAS and
 # 311 / 400 for BEFAS. The Tümü floors sit between them, so a server that ignores
@@ -27,6 +29,9 @@ MIN_OPEN_ROWS_BY_UNIVERSE = {"tefas": 500, "befas": 250}
 # funds often have no fee row, and clean_candidates would drop them anyway.
 MAX_IGNORED_CODE_SET_DIFFERENCES = {"tefas": 60, "befas": 5}
 MAX_IGNORED_OPEN_CODE_DIFFERENCES = 5
+# Measured 2026-12-27: 972 of the 1078 open TEFAS funds are tradable. The others
+# are closed to buying, most of them by the regulator's liquidation decisions.
+MIN_TRADABLE_TEFAS_FUNDS = 750
 # Measured 2026-12-26: the largest response, the TEFAS size view, is 0.64 MB.
 MAX_RESPONSE_BYTES = 5 * 1024 * 1024
 
@@ -151,6 +156,46 @@ def _filters_for(
     return filters
 
 
+def _post_json(
+    url: str,
+    payload: dict[str, Any],
+    label: str,
+    *,
+    opener: ResponseOpener,
+    timeout_seconds: float,
+) -> Any:
+    request = Request(
+        url,
+        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "fundexpert/0.1 local-data-refresh",
+        },
+        method="POST",
+    )
+    try:
+        with opener(request, timeout=timeout_seconds) as response:
+            raw = response.read(MAX_RESPONSE_BYTES + 1)
+    except HTTPError as exc:
+        raise WebExportError(
+            f"TEFAS web export returned HTTP {exc.code} for {label}."
+        ) from exc
+    except (OSError, URLError) as exc:
+        raise WebExportError(
+            f"TEFAS web export could not be reached for {label}."
+        ) from exc
+    if len(raw) > MAX_RESPONSE_BYTES:
+        raise WebExportError(
+            f"TEFAS returned more than {MAX_RESPONSE_BYTES} bytes for {label}."
+        )
+
+    try:
+        return json.loads(raw.decode("utf-8"), parse_float=Decimal)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        raise WebExportError(f"TEFAS returned invalid JSON for {label}.") from exc
+
+
 def _request_rows(
     fund_type: str,
     definition: ExportDefinition,
@@ -167,45 +212,41 @@ def _request_rows(
         "filters": _filters_for(definition, acquired_at),
         "columns": [key for key, _ in definition.columns],
     }
-    request = Request(
+    parsed = _post_json(
         TEFAS_EXPORT_URL,
-        data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": "fundexpert/0.1 local-data-refresh",
-        },
-        method="POST",
+        payload,
+        definition.listing_type,
+        opener=opener,
+        timeout_seconds=timeout_seconds,
     )
-    try:
-        with opener(request, timeout=timeout_seconds) as response:
-            raw = response.read(MAX_RESPONSE_BYTES + 1)
-    except HTTPError as exc:
-        raise WebExportError(
-            f"TEFAS web export returned HTTP {exc.code} for "
-            f"{definition.listing_type}."
-        ) from exc
-    except (OSError, URLError) as exc:
-        raise WebExportError(
-            f"TEFAS web export could not be reached for {definition.listing_type}."
-        ) from exc
-    if len(raw) > MAX_RESPONSE_BYTES:
-        raise WebExportError(
-            f"TEFAS returned more than {MAX_RESPONSE_BYTES} bytes for "
-            f"{definition.listing_type}."
-        )
-
-    try:
-        parsed = json.loads(raw.decode("utf-8"), parse_float=Decimal)
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        raise WebExportError(
-            f"TEFAS returned invalid JSON for {definition.listing_type}."
-        ) from exc
     if not isinstance(parsed, list) or not all(isinstance(row, dict) for row in parsed):
         raise WebExportError(
             f"TEFAS returned an unexpected response for {definition.listing_type}."
         )
     return parsed
+
+
+def _request_tradable_codes(
+    *,
+    opener: ResponseOpener,
+    timeout_seconds: float,
+) -> set[str]:
+    """Fetch the codes of the TEFAS funds that can be bought now."""
+    parsed = _post_json(
+        TRADABLE_FUNDS_URL,
+        {},
+        "tradable funds",
+        opener=opener,
+        timeout_seconds=timeout_seconds,
+    )
+    rows = None
+    if isinstance(parsed, dict) and not (parsed.get("error") or parsed.get("errorCode")):
+        rows = parsed.get("data")
+    if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+        raise WebExportError(
+            "TEFAS returned an unexpected response for tradable funds."
+        )
+    return {str(row.get("fonKod", "")) for row in rows if row.get("durum") == "AKTİF"}
 
 
 def _format_value(value: Any) -> str:
@@ -301,6 +342,20 @@ def _align_open_rows(
     return kept
 
 
+def _keep_tradable_rows(
+    open_rows: list[dict[str, Any]],
+    tradable_codes: set[str],
+) -> list[dict[str, Any]]:
+    """Drop open funds that TEFAS has closed to buying, such as liquidating funds."""
+    kept = [row for row in open_rows if str(row.get("fonKodu", "")) in tradable_codes]
+    if len(kept) < MIN_TRADABLE_TEFAS_FUNDS:
+        raise WebExportError(
+            f"TEFAS lists only {len(kept)} of {len(open_rows)} open funds as tradable; "
+            f"expected at least {MIN_TRADABLE_TEFAS_FUNDS}."
+        )
+    return kept
+
+
 def _is_missing_risk_sentinel(value: Any) -> bool:
     if isinstance(value, bool):
         return False
@@ -340,7 +395,7 @@ def download_web_export_bundle(
     opener: ResponseOpener = urlopen,
     timeout_seconds: float = 30,
 ) -> None:
-    """Acquire exactly four web exports and render the canonical CSV bundle."""
+    """Acquire four web exports, plus the TEFAS tradable list, and render the CSV bundle."""
     fund_type = FUND_TYPE_BY_UNIVERSE.get(universe)
     if fund_type is None:
         raise ValueError(f"Unsupported universe: {universe!r}.")
@@ -371,6 +426,12 @@ def download_web_export_bundle(
         opener=opener,
         timeout_seconds=timeout_seconds,
     )
+    # The list covers TEFAS only, so BEFAS keeps the export's open codes.
+    tradable_codes = (
+        _request_tradable_codes(opener=opener, timeout_seconds=timeout_seconds)
+        if universe == "tefas"
+        else None
+    )
 
     datasets = _align_code_sets(
         datasets,
@@ -386,6 +447,8 @@ def download_web_export_bundle(
             )
     aligned_codes = {str(row.get("fonKodu", "")) for row in datasets[0][1]}
     open_rows = _align_open_rows(open_rows, aligned_codes, universe=universe)
+    if tradable_codes is not None:
+        open_rows = _keep_tradable_rows(open_rows, tradable_codes)
 
     datasets = [
         (
