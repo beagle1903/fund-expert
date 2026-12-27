@@ -24,6 +24,7 @@ def score_candidates(
     """Add `score` column. Input must already have `R` (from horizon).
 
     Score = weighted(R̂, V̂, 1−F̂, M̂) − risk_penalty.
+    V̂ = minmax-normalized log1p(aum_last) (fund size, not its growth).
     M̂ = minmax-normalized units_change_pct (fund-flow momentum).
     """
     if validate_schema:
