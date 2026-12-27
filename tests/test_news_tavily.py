@@ -66,10 +66,10 @@ def test_query_returns_parsed_hits_on_success(cache_dir):
             "title": "İkinci başlık",
             "url": "https://bigpara.hurriyet.com.tr/x",
             "published_date": "2026-04-29T08:15:00",
-            "content": "... soruşturma ...",
+            "content": "... Ak Portföy için soruşturma ...",
         },
         {
-            "title": "Tarihi okunamayan soruşturma",
+            "title": "Tarihi okunamayan Ak Portföy soruşturması",
             "url": "https://www.dunya.com/finans/124",
             "published_date": "yesterday",
         },
@@ -81,7 +81,7 @@ def test_query_returns_parsed_hits_on_success(cache_dir):
         )
     assert [h.title for h in hits] == [
         "AK PORTFÖY hakkında SPK soruşturması", "İkinci başlık",
-        "Tarihi okunamayan soruşturma",
+        "Tarihi okunamayan Ak Portföy soruşturması",
     ]
     assert hits[0].source == "dunya.com"
     assert hits[0].published == datetime(2026, 4, 30, 17, tzinfo=timezone.utc)
@@ -93,7 +93,7 @@ def test_query_skips_results_missing_title_or_url(cache_dir):
     """Defensive: malformed result entries are dropped, not crash the parse."""
     payload = {"results": [
         {"title": "", "url": "https://x", "published_date": "2026-01-01"},
-        {"title": "Real one ceza", "url": "https://y/p", "published_date": "2026-01-02"},
+        {"title": "Foo Portföy ceza", "url": "https://y/p", "published_date": "2026-01-02"},
         {"title": "No url", "url": "", "published_date": "2026-01-03"},
     ]}
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
@@ -101,18 +101,37 @@ def test_query_skips_results_missing_title_or_url(cache_dir):
             "FOO PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir,
         )
     assert len(hits) == 1
-    assert hits[0].title == "Real one ceza"
+    assert hits[0].title == "Foo Portföy ceza"
 
 
 def test_query_keeps_the_other_hits_when_a_result_has_null_fields(cache_dir):
     payload = {"results": [
-        {"title": None, "url": "https://x", "content": "ceza"},
-        {"title": "Para cezası", "url": "https://y", "content": None, "published_date": None},
-        {"title": "Haber", "url": "https://z", "content": None},
+        {"title": None, "url": "https://x", "content": "Ak Portföy ceza"},
+        {"title": "Ak Portföy'e ceza", "url": "https://y", "content": None, "published_date": None},
+        {"title": "Ak Portföy", "url": "https://z", "content": None},
     ]}
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
         hits = query_negative_news("AK PORTFÖY", ("ceza",), "k", cache_dir)
-    assert [h.title for h in hits] == ["Para cezası"]
+    assert [h.title for h in hits] == ["Ak Portföy'e ceza"]
+
+
+def test_query_drops_results_that_do_not_name_the_company(cache_dir):
+    """Live, exact_match returned such pages for "İş Portföy" among the first three."""
+    others = [
+        {"title": f"Güzellik uzmanına soruşturma {i}", "url": f"https://x/{i}",
+         "content": "Ak Portföy değil, İş Yatırım da değil"}
+        for i in range(4)
+    ]
+    named = [
+        {"title": f"İş Portföy'e ceza {i}", "url": f"https://y/{i}"} for i in range(4)
+    ]
+    with patch("urllib.request.urlopen",
+               return_value=_fake_response({"results": others + named})):
+        hits = query_negative_news(
+            "İŞ PORTFÖY", ("ceza", "soruşturma"), "k", cache_dir, max_results=3,
+        )
+    # Named results count wherever they rank, up to max_results.
+    assert [h.url for h in hits] == ["https://y/0", "https://y/1", "https://y/2"]
 
 
 def _http_error(code: int) -> urllib.error.HTTPError:
@@ -364,7 +383,7 @@ def test_request_matches_the_tavily_reference_and_keeps_the_key_in_the_header(ca
     assert payload == {
         "query": '"Ak Portföy" ceza dava',
         "search_depth": "basic",
-        "max_results": 3,
+        "max_results": 20,
         "exact_match": True,
         "filter_by_published_date": True,
         "include_domains": ["dunya.com"],
@@ -447,11 +466,11 @@ def test_query_omits_include_domains_when_allowlist_empty(cache_dir):
 def test_query_filters_excluded_domain_substrings(cache_dir):
     """Hits whose hostname contains an excluded substring are dropped client-side."""
     payload = {"results": [
-        {"title": "Real news ceza", "url": "https://www.dunya.com/x",
+        {"title": "Ak Portföy ceza", "url": "https://www.dunya.com/x",
          "published_date": "2026-04-30"},
-        {"title": "Issuer self-promo ceza", "url": "https://www.isportfoy.com.tr/x",
+        {"title": "Ak Portföy ceza (issuer)", "url": "https://www.isportfoy.com.tr/x",
          "published_date": "2026-04-30"},
-        {"title": "Other issuer ceza", "url": "https://akportfoy.com.tr/y",
+        {"title": "Ak Portföy ceza (other issuer)", "url": "https://akportfoy.com.tr/y",
          "published_date": "2026-04-30"},
     ]}
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
@@ -475,7 +494,7 @@ def test_query_drops_hits_outside_the_allowlist(cache_dir):
         "https://attacker.example\\@dunya.com/g",
         "javascript://dunya.com/%0aalert(1)",
     ]
-    payload = {"results": [{"title": "ceza", "url": url} for url in urls]}
+    payload = {"results": [{"title": "Ak Portföy ceza", "url": url} for url in urls]}
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
         hits = query_negative_news(
             "AK PORTFÖY", ("ceza",), api_key="k", cache_dir=cache_dir,
@@ -487,9 +506,9 @@ def test_query_drops_hits_outside_the_allowlist(cache_dir):
 def test_excluded_substrings_match_case_insensitive(cache_dir):
     """Substring match is case-insensitive so PORTFOY/Portfoy/portföy all hit."""
     payload = {"results": [
-        {"title": "A ceza", "url": "https://AKPORTFOY.COM.TR/x",
+        {"title": "X ceza A", "url": "https://AKPORTFOY.COM.TR/x",
          "published_date": "2026-04-30"},
-        {"title": "B ceza", "url": "https://www.dunya.com/y",
+        {"title": "X ceza B", "url": "https://www.dunya.com/y",
          "published_date": "2026-04-30"},
     ]}
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
@@ -518,9 +537,9 @@ def test_cache_key_differs_per_allowlist(cache_dir):
 def test_query_filters_out_hits_missing_keywords(cache_dir):
     """Client-side filter drops hits that don't actually contain any of the keywords."""
     payload = {"results": [
-        {"title": "Real ceza", "url": "https://x", "published_date": "2026-01-01", "content": "ceza yedi"},
-        {"title": "False positive", "url": "https://y", "published_date": "2026-01-01", "content": "hello world"},
-        {"title": "Another match", "url": "https://z", "published_date": "2026-01-01", "content": "SORUŞTURMA"},
+        {"title": "Foo ceza", "url": "https://x", "published_date": "2026-01-01", "content": "ceza yedi"},
+        {"title": "Foo", "url": "https://y", "published_date": "2026-01-01", "content": "hello world"},
+        {"title": "Another match", "url": "https://z", "published_date": "2026-01-01", "content": "FOO SORUŞTURMA"},
     ]}
     from unittest.mock import patch
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):
@@ -528,15 +547,15 @@ def test_query_filters_out_hits_missing_keywords(cache_dir):
             "FOO", ("ceza", "soruşturma"), api_key="k", cache_dir=cache_dir,
         )
     assert len(hits) == 2
-    assert hits[0].title == "Real ceza"
+    assert hits[0].title == "Foo ceza"
     assert hits[1].title == "Another match"
 
 def test_keyword_validation_is_turkish_case_insensitive(cache_dir):
     """Client-side filter handles Turkish I/ı correctly when checking keywords."""
     payload = {"results": [
-        {"title": "Title with dolandırıcılık", "url": "https://x", "published_date": "2026-01-01", "content": "dolandırıcı"},
-        {"title": "DOLANDIRICILIK", "url": "https://y", "published_date": "2026-01-01", "content": "büyük"},
-        {"title": "İFLAS", "url": "https://z", "published_date": "2026-01-01", "content": "iflas etti"},
+        {"title": "Foo dolandırıcılık", "url": "https://x", "published_date": "2026-01-01", "content": "dolandırıcı"},
+        {"title": "DOLANDIRICILIK", "url": "https://y", "published_date": "2026-01-01", "content": "Foo"},
+        {"title": "İFLAS", "url": "https://z", "published_date": "2026-01-01", "content": "Foo iflas etti"},
     ]}
     from unittest.mock import patch
     with patch("urllib.request.urlopen", return_value=_fake_response(payload)):

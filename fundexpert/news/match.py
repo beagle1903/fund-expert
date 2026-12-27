@@ -18,8 +18,7 @@ _COMPANY_WORDS = ("PORTFÖY", "PORTFOY", "EMEKLİLİK")
 
 # How the news writes a company, where plain Turkish title case would be wrong:
 # brand names that differ from the register, acronyms, and foreign names with an
-# undotted I. The search matches this phrase exactly, so a page that only uses the
-# registered name of a company listed here under its brand is not found.
+# undotted I. The search uses this spelling; a result may use the registered one too.
 _NEWS_NAMES = {
     "AGESA HAYAT VE EMEKLİLİK": "AgeSA",
     "ALLIANZ YAŞAM VE EMEKLİLİK": "Allianz Yaşam ve Emeklilik",
@@ -29,7 +28,6 @@ _NEWS_NAMES = {
     "BTCTURK PORTFÖY": "BtcTurk Portföy",
     "BV PORTFÖY": "BV Portföy",
     "GARANTİ EMEKLİLİK": "Garanti BBVA Emeklilik",
-    "GARANTİ PORTFÖY": "Garanti BBVA Portföy",
     "GLOBAL MD PORTFÖY": "Global MD Portföy",
     "HDI FİBA EMEKLİLİK": "HDI Fiba Emeklilik",
     "HSBC PORTFÖY": "HSBC Portföy",
@@ -43,6 +41,14 @@ _NEWS_NAMES = {
     "TRIVE PORTFÖY": "Trive Portföy",
     "TÜRKİYE HAYAT VE EMEKLİLİK": "Türkiye Hayat Emeklilik",
     "ZURICH YAŞAM VE EMEKLİLİK": "Zurich Yaşam ve Emeklilik",
+}
+
+# Further names that identify a company in a result, but are not searched for:
+# "Garanti BBVA Portföy" returns only news about the bank.
+_OTHER_NAMES = {
+    "BNP PARİBAS CARDİF EMEKLİLİK": "BNP Paribas Cardif",
+    "GARANTİ PORTFÖY": "Garanti BBVA Portföy",
+    "VİENNALİFE EMEKLİLİK": "Viennalife",
 }
 
 # Stems a suffix changes, so the keyword itself is no longer the start of the word.
@@ -60,8 +66,9 @@ _OTHER_WORDS = (
     "şikayetvar",  # the complaints site, often named in award news
 )
 
-# Both "şikayet" and "şikâyet" are in use.
-_CIRCUMFLEX = str.maketrans("âîû", "aiu")
+# Both "şikayet" and "şikâyet" are in use. Lowercasing "İ" without Turkish rules
+# leaves a combining dot (U+0307) after the i.
+_SPELLING_VARIANTS = str.maketrans("âîû", "aiu", "\u0307")
 
 
 def extract_company_prefix(name: object) -> str:
@@ -108,9 +115,31 @@ def news_name(company_prefix: str) -> str:
 
 
 @lru_cache
+def _company_pattern(company_prefix: str) -> re.Pattern[str]:
+    names = {company_prefix, news_name(company_prefix), _OTHER_NAMES.get(company_prefix)}
+    alternatives = "|".join(_phrase(_fold_name(name)) for name in names if name)
+    # "X Katılım Emeklilik Yatırım Fonu" is a type of fund, whoever X is.
+    return re.compile(rf"(?<![^\W_])(?:{alternatives})(?![^\W_])(?!\s+Yatirim\s+Fon)")
+
+
+def names_company(text: str, company_prefix: str) -> bool:
+    """Whether the text names the company, in the register's or the news spelling.
+
+    Several names are also ordinary phrases: "iş portföyü" is an order book and
+    "aktif portföy yönetimi" is active management. So every word of the name must
+    be capitalised and complete; a suffix on a name follows an apostrophe.
+    """
+    return bool(_company_pattern(company_prefix).search(_fold_name(text)))
+
+
+def _phrase(text: str) -> str:
+    return r"\s+".join(map(re.escape, text.split()))
+
+
+@lru_cache
 def _keyword_pattern(keywords: tuple[str, ...]) -> re.Pattern[str]:
     stems = [
-        re.escape(stem).replace(r"\ ", r"\s+")
+        _phrase(stem)
         for keyword in map(_fold, keywords)
         for stem in (keyword, *_CHANGED_STEMS.get(keyword, ()))
     ]
@@ -118,7 +147,20 @@ def _keyword_pattern(keywords: tuple[str, ...]) -> re.Pattern[str]:
 
 
 def _fold(text: str) -> str:
-    return turkish_lower(unicodedata.normalize("NFC", text)).translate(_CIRCUMFLEX)
+    return turkish_lower(unicodedata.normalize("NFC", text)).translate(_SPELLING_VARIANTS)
+
+
+def _fold_name(text: str) -> str:
+    """Lowercase all but the first letter of each word, and treat every I alike.
+
+    Company names mix Turkish and foreign words, so "ALLIANZ" must equal "Allianz".
+    """
+    def fold_word(match: re.Match[str]) -> str:
+        word = match[0]
+        folded = word[0].replace("İ", "I") + _fold(word[1:]).replace("ı", "i")
+        return "ve" if folded == "Ve" else folded
+
+    return re.sub(r"[^\W_]+", fold_word, unicodedata.normalize("NFC", text))
 
 
 def mentions_keyword(text: str, keywords: tuple[str, ...]) -> bool:

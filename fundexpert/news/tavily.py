@@ -2,7 +2,8 @@
 
 Issues per-company queries like
     "Ak Portföy" soruşturma dolandırıcılık ...
-restricted to that exact phrase and the last N days, with a small disk cache so repeated runs
+restricted to the last N days, and keeps the results that name the company
+and contain a negative keyword. A small disk cache lets repeated runs
 within the TTL skip the network entirely. A search that gets no usable
 answer raises ``NewsSearchError``, so it never looks like "no negative
 news"; ``penalty.py`` counts it and the portfolio run goes on. This module
@@ -27,10 +28,12 @@ from datetime import date, datetime, timedelta
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
-from fundexpert.news.match import mentions_keyword, news_name
+from fundexpert.news.match import mentions_keyword, names_company, news_name
 
 # Request and response fields: https://docs.tavily.com/documentation/api-reference/endpoint/search
 _TAVILY_ENDPOINT = "https://api.tavily.com/search"
+# The most Tavily returns; a search costs the same credit for any number.
+_RESULTS_PER_SEARCH = 20
 _USER_AGENT = "fundexpert/0.1 (+local)"
 _CACHE_NAME = re.compile(r"[0-9a-f]{64}\.json")
 _MAX_RESPONSE_BYTES = 5 * 1024 * 1024
@@ -66,20 +69,21 @@ class NewsHit:
 def build_query(company_prefix: str, keywords: tuple[str, ...]) -> str:
     """Quote the company name for ``exact_match`` and add the keywords.
 
-    The keywords only steer the ranking, because Tavily documents no ``OR``;
-    ``_post_tavily`` checks that a result really contains one.
+    Both only steer the search: Tavily documents no ``OR``, and in practice
+    ``exact_match`` also returns pages without the phrase. ``_post_tavily``
+    checks that a result has the name and a keyword.
     """
     if not company_prefix or not keywords:
         return ""
     return f'"{news_name(company_prefix)}" {" ".join(keywords)}'
 
 
-def _build_payload(query: str, max_age_days: int, max_results: int,
+def _build_payload(query: str, max_age_days: int,
                    allowed_domains: tuple[str, ...]) -> dict:
     payload: dict = {
         "query": query,
         "search_depth": "basic",
-        "max_results": max_results,
+        "max_results": _RESULTS_PER_SEARCH,
         "exact_match": True,
         "start_date": (date.today() - timedelta(days=max_age_days)).isoformat(),
         # Without this, Tavily also returns pages it has no date for, however old.
@@ -111,11 +115,11 @@ def _parse_published(raw: str | None) -> datetime | None:
     return None
 
 
-def _cache_key(payload: dict, keywords: tuple[str, ...],
+def _cache_key(payload: dict, keywords: tuple[str, ...], max_results: int,
                excluded_domain_substrings: tuple[str, ...]) -> str:
     """Hash the whole request (it holds no API key) and the client-side filters,
     so changing any setting invalidates old entries."""
-    parts = [payload, keywords, sorted(excluded_domain_substrings)]
+    parts = [payload, keywords, max_results, sorted(excluded_domain_substrings)]
     return hashlib.sha256(json.dumps(parts, sort_keys=True).encode("utf-8")).hexdigest()
 
 
@@ -226,7 +230,7 @@ def _read_body(resp: http.client.HTTPResponse, deadline: float | None) -> bytes:
 
 
 def _post_tavily(payload: dict, api_key: str, timeout_seconds: int,
-                 keywords: tuple[str, ...],
+                 company_prefix: str, keywords: tuple[str, ...],
                  deadline: float | None = None) -> list[NewsHit]:
     """Tavily POST with retries. Raises one of ``_SEARCH_FAILURES`` on failure."""
     # http.client would reject such a key with an error that quotes it.
@@ -284,8 +288,9 @@ def _post_tavily(payload: dict, api_key: str, timeout_seconds: int,
         if not title or not url:
             continue
             
-        # Client-side validation: ensure at least one keyword is actually present
-        if not mentions_keyword(title + " " + content, keywords):
+        # Tavily also returns pages about other companies, or without bad news.
+        text = title + " " + content
+        if not (names_company(text, company_prefix) and mentions_keyword(text, keywords)):
             continue
             
         valid_results.append(
@@ -354,8 +359,8 @@ def query_negative_news(
     if not query:
         return []
 
-    payload = _build_payload(query, max_age_days, max_results, allowed_domains)
-    key = _cache_key(payload, keywords, excluded_domain_substrings)
+    payload = _build_payload(query, max_age_days, allowed_domains)
+    key = _cache_key(payload, keywords, max_results, excluded_domain_substrings)
     cached = _read_cache(cache_dir, key, ttl_seconds)
     if cached is not None:
         return cached
@@ -364,6 +369,7 @@ def query_negative_news(
         hits = _post_tavily(
             payload, api_key,
             timeout_seconds=timeout_seconds,
+            company_prefix=company_prefix,
             keywords=keywords,
             deadline=deadline,
         )
@@ -379,7 +385,7 @@ def query_negative_news(
         h for h in hits
         if _is_allowed(h.url, allowed_domains)
         and not _is_excluded(h.url, excluded_domain_substrings)
-    ]
+    ][:max_results]
 
     _write_cache(cache_dir, key, hits)
     return hits
